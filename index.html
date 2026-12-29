@@ -293,6 +293,7 @@
     .thumb-omok { background: linear-gradient(135deg, #cfa15e, #7f5539); }
     .thumb-chess { background: linear-gradient(135deg, #2b2d42, #5c677d); }
     .thumb-othello { background: linear-gradient(135deg, #1b5e20, #2e7d32); }
+    .thumb-diamond { background: linear-gradient(135deg, #4a148c, #00838f); }
     .game-badge {
       position: absolute;
       top: 10px;
@@ -586,6 +587,15 @@
       margin-bottom: 6px;
     }
     .othello-score span { display: inline-flex; align-items: center; gap: 5px; }
+    .diamond-board-wrap { max-width: 460px; width: 100%; margin: 10px auto; }
+    #diamond-canvas { width: 100%; height: auto; aspect-ratio: 1 / 1; display: block; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22); touch-action: manipulation; cursor: pointer; }
+    .diamond-players { display: flex; gap: 8px; justify-content: space-between; margin: 12px 0; flex-wrap: wrap; }
+    .diamond-players .omok-player { flex: 1 1 120px; }
+    .diamond-dot-0 { background: #e2231a; }
+    .diamond-dot-1 { background: #0074e4; }
+    .diamond-dot-2 { background: #00b06f; }
+    .diamond-count-select { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--muted); font-weight: 700; }
+    .diamond-count-select select { font-family: inherit; font-weight: 700; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 
     @media (max-width: 760px) {
       .shell { flex-direction: column; }
@@ -637,6 +647,7 @@
         <button type="button" class="nav-btn" id="nav-omok" onclick="switchTab('omok')"><span class="nav-icon">⚫</span>네트워크 오목</button>
         <button type="button" class="nav-btn" id="nav-chess" onclick="switchTab('chess')"><span class="nav-icon">♟️</span>네트워크 체스</button>
         <button type="button" class="nav-btn" id="nav-othello" onclick="switchTab('othello')"><span class="nav-icon">🟢</span>네트워크 오델로</button>
+        <button type="button" class="nav-btn" id="nav-diamond" onclick="switchTab('diamond')"><span class="nav-icon">💎</span>다이아몬드 게임</button>
         <button type="button" class="nav-btn" id="nav-clicker" onclick="switchTab('clicker')"><span class="nav-icon">💰</span>코인 클리커</button>
         <button type="button" class="nav-btn" id="nav-avatar" onclick="switchTab('avatar')"><span class="nav-icon">🧑</span>아바타</button>
         <button type="button" class="nav-btn" id="nav-rank" onclick="switchTab('rank')"><span class="nav-icon">🏆</span>랭킹</button>
@@ -679,6 +690,14 @@
                 <p class="game-name">2인 네트워크 오델로</p>
                 <p class="game-desc">방 코드·초대 링크로 친구와 돌 뒤집기 대결을 즐겨 보세요.</p>
                 <button type="button" class="play-btn" onclick="switchTab('othello')">▶ PLAY</button>
+              </div>
+            </div>
+            <div class="game-card">
+              <div class="game-thumb thumb-diamond"><span class="game-badge">2~3인 · 온라인</span>💎✨</div>
+              <div class="game-body">
+                <p class="game-name">2~3인 다이아몬드 게임</p>
+                <p class="game-desc">방 코드·초대 링크로 2~3명이 점프하며 반대편 구역을 먼저 채워 보세요.</p>
+                <button type="button" class="play-btn" onclick="switchTab('diamond')">▶ PLAY</button>
               </div>
             </div>
             <div class="game-card">
@@ -895,6 +914,68 @@
           </div>
         </section>
 
+        <section id="tab-diamond" class="hidden">
+          <div class="card omok-card">
+            <h3 class="section-title" style="justify-content:center;">💎 2~3인 네트워크 다이아몬드 게임</h3>
+            <p class="omok-note">연쇄 점프 지원 · 내 말 10개를 반대편 목표 구역으로 먼저 옮기면 승리합니다.</p>
+
+            <div class="omok-tabs">
+              <button type="button" id="diamond-tab-online" class="active" onclick="diamondSetMode('online')">온라인 대전 (2~3인)</button>
+              <button type="button" id="diamond-tab-local" onclick="diamondSetMode('local')">한 화면 2~3인 대전</button>
+            </div>
+
+            <div id="diamond-local-panel" class="hidden">
+              <div class="omok-row">
+                <label class="diamond-count-select" for="diamond-local-count">
+                  <span>인원:</span>
+                  <select id="diamond-local-count" onchange="diamondChangeLocalCount()">
+                    <option value="2">2인 대전</option>
+                    <option value="3" selected>3인 대전</option>
+                  </select>
+                </label>
+                <button type="button" class="omok-btn-blue" onclick="diamondRestartLocal()">새 게임 시작</button>
+              </div>
+            </div>
+
+            <div id="diamond-online-panel">
+              <div class="omok-row">
+                <button type="button" id="diamond-create-btn" onclick="diamondCreateRoom()">방 만들기</button>
+                <input type="text" id="diamond-room-input" placeholder="방 코드 6자리" maxlength="6" autocomplete="off" />
+                <button type="button" id="diamond-join-btn" class="omok-btn-blue" onclick="diamondJoinRoom()">입장하기</button>
+                <button type="button" id="diamond-start-btn" class="hidden" onclick="diamondHostStartGame()">게임 시작</button>
+                <button type="button" id="diamond-leave-btn" class="omok-btn-red hidden" onclick="diamondLeaveRoom()">연결 끊기</button>
+              </div>
+              <div id="diamond-code-box" class="omok-code-box hidden">
+                <span>내 방 코드:</span>
+                <span id="diamond-code-text" class="omok-code-text">------</span>
+                <button type="button" id="diamond-copy-btn" class="omok-btn-sub" onclick="diamondCopyCode()">코드 복사</button>
+                <button type="button" id="diamond-copy-link-btn" class="omok-btn-blue" onclick="diamondCopyInviteLink()">초대 링크 복사</button>
+              </div>
+            </div>
+
+            <div class="diamond-players" id="diamond-players"></div>
+
+            <div id="diamond-status" class="omok-status">방 만들기 또는 방 코드 입장으로 대전을 시작하세요. (최대 3명)</div>
+            <div id="diamond-react-toast" class="omok-react-toast"></div>
+
+            <div class="diamond-board-wrap">
+              <canvas id="diamond-canvas" aria-label="다이아몬드 게임판"></canvas>
+            </div>
+
+            <div class="omok-row">
+              <button type="button" id="diamond-rematch-btn" class="omok-btn-blue hidden" onclick="diamondRequestRematch()">재대결 시작</button>
+            </div>
+
+            <div id="diamond-reacts" class="omok-reacts hidden">
+              <button type="button" class="omok-react-btn" onclick="diamondSendReaction('hi')">안녕!</button>
+              <button type="button" class="omok-react-btn" onclick="diamondSendReaction('nice')">좋은 수!</button>
+              <button type="button" class="omok-react-btn" onclick="diamondSendReaction('wait')">잠깐만요</button>
+              <button type="button" class="omok-react-btn" onclick="diamondSendReaction('fun')">재밌네요!</button>
+              <button type="button" class="omok-react-btn" onclick="diamondSendReaction('again')">한 판 더!</button>
+            </div>
+          </div>
+        </section>
+
         <section id="tab-clicker" class="hidden">
           <div class="card clicker-area">
             <h3 class="section-title" style="justify-content:center;">💰 황금 코인 클리커</h3>
@@ -950,7 +1031,7 @@
     const STORAGE_USERS_KEY = 'zzapblox_users';
     const STORAGE_SESSION_KEY = 'zzapblox_session';
     const LEGACY_USER_KEY = 'zzapblox_user';
-    const TABS = ['home', 'omok', 'chess', 'othello', 'clicker', 'avatar', 'rank'];
+    const TABS = ['home', 'omok', 'chess', 'othello', 'diamond', 'clicker', 'avatar', 'rank'];
 
     function loadUsers() {
       try {
@@ -987,6 +1068,9 @@
         chessRenderBoard();
       } else if (tab === 'othello') {
         othelloRenderBoard();
+      } else if (tab === 'diamond') {
+        diamondInitCanvas();
+        diamondDrawBoard();
       } else if (tab === 'rank') {
         updateLeaderboard();
       }
@@ -1035,6 +1119,7 @@
       omokDisconnect(false);
       chessDisconnect(false);
       othelloDisconnect(false);
+      diamondDisconnect(false);
       localStorage.removeItem(STORAGE_SESSION_KEY);
       localStorage.removeItem(LEGACY_USER_KEY);
       user = { name: '', coins: 0, color: '#8ac926' };
@@ -1050,6 +1135,7 @@
       omokSyncProfile();
       chessSyncProfile();
       othelloSyncProfile();
+      diamondSyncProfile();
     }
 
     function clickCoin() {
@@ -1075,7 +1161,8 @@
       const invitedOmok = omokApplyInviteFromUrl();
       const invitedChess = chessApplyInviteFromUrl();
       const invitedOthello = othelloApplyInviteFromUrl();
-      switchTab(invitedOthello ? 'othello' : (invitedChess ? 'chess' : (invitedOmok ? 'omok' : 'home')));
+      const invitedDiamond = diamondApplyInviteFromUrl();
+      switchTab(invitedDiamond ? 'diamond' : (invitedOthello ? 'othello' : (invitedChess ? 'chess' : (invitedOmok ? 'omok' : 'home'))));
     }
 
     function updateUI() {
@@ -1094,6 +1181,7 @@
       omokRenderPlayers();
       chessRenderPlayers();
       othelloRenderPlayers();
+      diamondRenderPlayers();
     }
 
     function updateLeaderboard() {
