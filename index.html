@@ -3353,6 +3353,622 @@
     window.addEventListener('beforeunload', () => { omokDisconnect(true); chessDisconnect(true); othelloDisconnect(true); });
 
     init();
+    /* =====================================================================
+     * 💎 2~3인 다이아몬드 게임 (Chinese Checkers 간소화 보드)
+     * - 한 화면 2~3인 대전 지원
+     * - 온라인 방 만들기/입장 (동일 브라우저 탭 간 BroadcastChannel + localStorage 동기화)
+     * ===================================================================== */
+    const DIAMOND_COLORS = ['#e2231a', '#0074e4', '#00b06f'];
+    const DIAMOND_NAMES = ['빨강', '파랑', '초록'];
+    const DIAMOND_REACT_MAP = {
+      hi: '안녕!',
+      nice: '좋은 수!',
+      wait: '잠깐만요',
+      fun: '재밌네요!',
+      again: '한 판 더!'
+    };
+
+    // 축 좌표계 (q, r) 기반 별 모양 다이아몬드 보드 생성 (반지름 4 중앙 육각형 + 6개 삼각형)
+    const DIAMOND_RADIUS = 4;
+    function diamondBuildBoardCoords() {
+      const coords = [];
+      const set = new Set();
+      const add = (q, r) => {
+        const key = `${q},${r}`;
+        if (!set.has(key)) { set.add(key); coords.push({ q, r, key }); }
+      };
+      for (let q = -8; q <= 8; q++) {
+        for (let r = -8; r <= 8; r++) {
+          const s = -q - r;
+          const inCenter = Math.max(Math.abs(q), Math.abs(r), Math.abs(s)) <= DIAMOND_RADIUS;
+          const inTop = r < -DIAMOND_RADIUS && q >= 1 && s >= 1;
+          const inBottom = r > DIAMOND_RADIUS && q <= -1 && s <= -1;
+          const inTopRight = q > DIAMOND_RADIUS && r <= -1 && s <= -1;
+          const inBottomLeft = q < -DIAMOND_RADIUS && r >= 1 && s >= 1;
+          const inTopLeft = s > DIAMOND_RADIUS && q <= -1 && r <= -1;
+          const inBottomRight = s < -DIAMOND_RADIUS && q >= 1 && r >= 1;
+          if (inCenter || inTop || inBottom || inTopRight || inBottomLeft || inTopLeft || inBottomRight) {
+            add(q, r);
+          }
+        }
+      }
+      return { coords, set };
+    }
+    const DIAMOND_BOARD = diamondBuildBoardCoords();
+    const DIAMOND_DIRS = [
+      [1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]
+    ];
+
+    function diamondGetZone(q, r) {
+      const s = -q - r;
+      if (r < -DIAMOND_RADIUS && q >= 1 && s >= 1) return 0;      // 위 (빨강 출발)
+      if (r > DIAMOND_RADIUS && q <= -1 && s <= -1) return 3;     // 아래 (빨강 목표)
+      if (q > DIAMOND_RADIUS && r <= -1 && s <= -1) return 1;     // 우상단 (파랑 목표)
+      if (q < -DIAMOND_RADIUS && r >= 1 && s >= 1) return 4;      // 좌하단 (파랑 출발)
+      if (s > DIAMOND_RADIUS && q <= -1 && r <= -1) return 2;     // 좌상단 (초록 목표)
+      if (s < -DIAMOND_RADIUS && q >= 1 && r >= 1) return 5;      // 우하단 (초록 출발)
+      return -1;
+    }
+
+    const diamondState = {
+      mode: 'online',        // 'online' | 'local'
+      playerCount: 3,        // 2 | 3
+      turn: 0,
+      started: false,
+      winner: -1,
+      pieces: {},            // { "q,r": playerIndex (0,1,2) }
+      selected: null,        // "q,r" | null
+      validMoves: new Set(), // Set of "q,r"
+      canvas: null,
+      ctx: null,
+      scale: 1,
+      // 온라인 방 상태
+      roomCode: '',
+      isHost: false,
+      mySeat: -1,
+      players: [],           // [{ id, name, seat, color }]
+      channel: null,
+      clientId: 'd_' + Math.random().toString(36).slice(2, 10),
+      toastTimer: null
+    };
+
+    function diamondGetMyName() {
+      return (typeof user !== 'undefined' && user && user.name) ? user.name : '플레이어';
+    }
+
+    function diamondGetStartZones(count) {
+      // 2인: 위(0) vs 아래(3) / 3인: 위(0), 좌하(4), 우하(5)
+      if (count === 2) {
+        return [
+          { start: 0, target: 3 },
+          { start: 3, target: 0 }
+        ];
+      }
+      return [
+        { start: 0, target: 3 },
+        { start: 4, target: 1 },
+        { start: 5, target: 2 }
+      ];
+    }
+
+    function diamondResetPieces(count) {
+      diamondState.pieces = {};
+      diamondState.selected = null;
+      diamondState.validMoves.clear();
+      diamondState.winner = -1;
+      diamondState.turn = 0;
+      const zones = diamondGetStartZones(count);
+      DIAMOND_BOARD.coords.forEach(({ q, r, key }) => {
+        const z = diamondGetZone(q, r);
+        zones.forEach((info, pIdx) => {
+          if (z === info.start) diamondState.pieces[key] = pIdx;
+        });
+      });
+    }
+
+    function diamondSetStatus(msg) {
+      const el = document.getElementById('diamond-status');
+      if (el) el.textContent = msg;
+    }
+
+    function diamondShowToast(msg) {
+      const el = document.getElementById('diamond-react-toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(diamondState.toastTimer);
+      diamondState.toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function diamondInitCanvas() {
+      const canvas = document.getElementById('diamond-canvas');
+      if (!canvas) return;
+      diamondState.canvas = canvas;
+      diamondState.ctx = canvas.getContext('2d');
+      const size = 460;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = size * dpr;
+      canvas.height = size * dpr;
+      diamondState.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      diamondState.scale = size;
+
+      if (!canvas.dataset.bound) {
+        canvas.addEventListener('click', diamondHandleCanvasClick);
+        canvas.dataset.bound = '1';
+      }
+      if (Object.keys(diamondState.pieces).length === 0) {
+        diamondResetPieces(diamondState.playerCount);
+      }
+      diamondRenderPlayers();
+      diamondDrawBoard();
+    }
+
+    function diamondAxialToPixel(q, r) {
+      const size = 460;
+      const cx = size / 2;
+      const cy = size / 2;
+      const step = 25;
+      const x = cx + step * (Math.sqrt(3) * q + (Math.sqrt(3) / 2) * r) * 0.62;
+      const y = cy + step * (1.5 * r) * 0.62;
+      return { x, y };
+    }
+
+    function diamondDrawBoard() {
+      const ctx = diamondState.ctx;
+      if (!ctx) return;
+      const size = 460;
+      ctx.clearRect(0, 0, size, size);
+
+      // 배경
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#e9ecef';
+      ctx.fillRect(0, 0, size, size);
+
+      // 보드 칸 그리기
+      DIAMOND_BOARD.coords.forEach(({ q, r, key }) => {
+        const { x, y } = diamondAxialToPixel(q, r);
+        const isValid = diamondState.validMoves.has(key);
+        const isSelected = diamondState.selected === key;
+
+        ctx.beginPath();
+        ctx.arc(x, y, 10, 0, Math.PI * 2);
+        ctx.fillStyle = isValid ? 'rgba(0, 176, 111, 0.35)' : 'rgba(128, 128, 128, 0.22)';
+        ctx.fill();
+        ctx.lineWidth = isSelected ? 3 : 1;
+        ctx.strokeStyle = isSelected ? '#ffb703' : (isValid ? '#00b06f' : 'rgba(128, 128, 128, 0.4)');
+        ctx.stroke();
+
+        const pIdx = diamondState.pieces[key];
+        if (pIdx !== undefined) {
+          ctx.beginPath();
+          ctx.arc(x, y, 8.2, 0, Math.PI * 2);
+          ctx.fillStyle = DIAMOND_COLORS[pIdx] || '#333';
+          ctx.fill();
+          ctx.lineWidth = isSelected ? 2.5 : 1.5;
+          ctx.strokeStyle = isSelected ? '#ffb703' : '#fff';
+          ctx.stroke();
+        }
+      });
+    }
+
+    function diamondComputeValidMoves(startKey) {
+      const moves = new Set();
+      const [sq, sr] = startKey.split(',').map(Number);
+      // 1칸 인접 이동
+      for (const [dq, dr] of DIAMOND_DIRS) {
+        const nq = sq + dq;
+        const nr = sr + dr;
+        const nKey = `${nq},${nr}`;
+        if (DIAMOND_BOARD.set.has(nKey) && diamondState.pieces[nKey] === undefined) {
+          moves.add(nKey);
+        }
+      }
+      // 연속 점프 이동 (BFS)
+      const visited = new Set([startKey]);
+      const queue = [[sq, sr]];
+      while (queue.length > 0) {
+        const [cq, cr] = queue.shift();
+        for (const [dq, dr] of DIAMOND_DIRS) {
+          const mq = cq + dq;
+          const mr = cr + dr;
+          const jq = cq + dq * 2;
+          const jr = cr + dr * 2;
+          const mKey = `${mq},${mr}`;
+          const jKey = `${jq},${jr}`;
+          if (
+            DIAMOND_BOARD.set.has(jKey) &&
+            diamondState.pieces[mKey] !== undefined &&
+            diamondState.pieces[jKey] === undefined &&
+            !visited.has(jKey)
+          ) {
+            visited.add(jKey);
+            moves.add(jKey);
+            queue.push([jq, jr]);
+          }
+        }
+      }
+      return moves;
+    }
+
+    function diamondCheckWinner() {
+      const zones = diamondGetStartZones(diamondState.playerCount);
+      for (let pIdx = 0; pIdx < zones.length; pIdx++) {
+        const targetZone = zones[pIdx].target;
+        const targetCells = DIAMOND_BOARD.coords.filter(({ q, r }) => diamondGetZone(q, r) === targetZone);
+        if (targetCells.length > 0 && targetCells.every(({ key }) => diamondState.pieces[key] === pIdx)) {
+          return pIdx;
+        }
+      }
+      return -1;
+    }
+
+    function diamondApplyMove(fromKey, toKey, broadcast = true) {
+      const piece = diamondState.pieces[fromKey];
+      if (piece === undefined) return;
+      delete diamondState.pieces[fromKey];
+      diamondState.pieces[toKey] = piece;
+      diamondState.selected = null;
+      diamondState.validMoves.clear();
+
+      const win = diamondCheckWinner();
+      if (win >= 0) {
+        diamondState.winner = win;
+        diamondState.started = false;
+        const wName = diamondState.mode === 'online'
+          ? (diamondState.players.find(p => p.seat === win)?.name || DIAMOND_NAMES[win])
+          : DIAMOND_NAMES[win];
+        diamondSetStatus(`🎉 ${wName} 승리! 재대결 또는 새 게임을 시작하세요.`);
+        const rematchBtn = document.getElementById('diamond-rematch-btn');
+        if (rematchBtn) rematchBtn.classList.remove('hidden');
+      } else {
+        diamondState.turn = (diamondState.turn + 1) % diamondState.playerCount;
+        diamondUpdateTurnStatus();
+      }
+      diamondRenderPlayers();
+      diamondDrawBoard();
+      if (broadcast && diamondState.mode === 'online' && diamondState.roomCode) {
+        diamondBroadcast({ type: 'state', state: diamondSerializeState() });
+      }
+    }
+
+    function diamondHandleCanvasClick(evt) {
+      if (diamondState.winner >= 0) return;
+      if (diamondState.mode === 'online') {
+        if (!diamondState.started) {
+          diamondSetStatus('호스트가 게임을 시작할 때까지 기다려 주세요.');
+          return;
+        }
+        if (diamondState.mySeat !== diamondState.turn) {
+          diamondSetStatus('상대방의 차례입니다.');
+          return;
+        }
+      }
+      const canvas = diamondState.canvas;
+      const rect = canvas.getBoundingClientRect();
+      const x = ((evt.clientX - rect.left) / rect.width) * 460;
+      const y = ((evt.clientY - rect.top) / rect.height) * 460;
+
+      let bestKey = null;
+      let bestDist = 18;
+      for (const c of DIAMOND_BOARD.coords) {
+        const pt = diamondAxialToPixel(c.q, c.r);
+        const d = Math.hypot(pt.x - x, pt.y - y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestKey = c.key;
+        }
+      }
+      if (!bestKey) return;
+
+      if (diamondState.selected && diamondState.validMoves.has(bestKey)) {
+        diamondApplyMove(diamondState.selected, bestKey, true);
+        return;
+      }
+      if (diamondState.pieces[bestKey] === diamondState.turn) {
+        diamondState.selected = bestKey;
+        diamondState.validMoves = diamondComputeValidMoves(bestKey);
+        diamondDrawBoard();
+      }
+    }
+
+    function diamondUpdateTurnStatus() {
+      if (diamondState.winner >= 0) return;
+      const label = diamondState.mode === 'online'
+        ? (diamondState.players.find(p => p.seat === diamondState.turn)?.name || DIAMOND_NAMES[diamondState.turn])
+        : DIAMOND_NAMES[diamondState.turn];
+      diamondSetStatus(`현재 차례: ${label} (${DIAMOND_NAMES[diamondState.turn]})`);
+    }
+
+    function diamondRenderPlayers() {
+      const wrap = document.getElementById('diamond-players');
+      if (!wrap) return;
+      let html = '';
+      for (let i = 0; i < diamondState.playerCount; i++) {
+        const active = (diamondState.started || diamondState.mode === 'local') && diamondState.turn === i && diamondState.winner < 0;
+        const onlineP = diamondState.players.find(p => p.seat === i);
+        const name = diamondState.mode === 'online'
+          ? (onlineP ? onlineP.name : '대기 중...')
+          : `${DIAMOND_NAMES[i]} 플레이어`;
+        html += `<div class="omok-player ${active ? 'active' : ''}">
+          <span class="omok-dot diamond-dot-${i}"></span>
+          <span>${name}</span>
+        </div>`;
+      }
+      wrap.innerHTML = html;
+    }
+
+    function diamondSetMode(mode) {
+      diamondState.mode = mode === 'local' ? 'local' : 'online';
+      const tOnline = document.getElementById('diamond-tab-online');
+      const tLocal = document.getElementById('diamond-tab-local');
+      const pOnline = document.getElementById('diamond-online-panel');
+      const pLocal = document.getElementById('diamond-local-panel');
+      const rematchBtn = document.getElementById('diamond-rematch-btn');
+      if (tOnline) tOnline.classList.toggle('active', diamondState.mode === 'online');
+      if (tLocal) tLocal.classList.toggle('active', diamondState.mode === 'local');
+      if (pOnline) pOnline.classList.toggle('hidden', diamondState.mode !== 'online');
+      if (pLocal) pLocal.classList.toggle('hidden', diamondState.mode !== 'local');
+      if (rematchBtn) rematchBtn.classList.add('hidden');
+
+      if (diamondState.mode === 'local') {
+        diamondDisconnect(false);
+        diamondRestartLocal();
+      } else {
+        diamondResetPieces(diamondState.playerCount);
+        diamondState.started = false;
+        diamondSetStatus('방 만들기 또는 방 코드 입장으로 대전을 시작하세요. (최대 3명)');
+        diamondRenderPlayers();
+        diamondDrawBoard();
+      }
+    }
+
+    function diamondChangeLocalCount() {
+      const sel = document.getElementById('diamond-local-count');
+      const val = sel ? parseInt(sel.value, 10) : 3;
+      diamondState.playerCount = val === 2 ? 2 : 3;
+      diamondRestartLocal();
+    }
+
+    function diamondRestartLocal() {
+      diamondState.mode = 'local';
+      diamondState.started = true;
+      const rematchBtn = document.getElementById('diamond-rematch-btn');
+      if (rematchBtn) rematchBtn.classList.add('hidden');
+      diamondResetPieces(diamondState.playerCount);
+      diamondUpdateTurnStatus();
+      diamondRenderPlayers();
+      diamondDrawBoard();
+    }
+
+    function diamondSerializeState() {
+      return {
+        playerCount: diamondState.playerCount,
+        turn: diamondState.turn,
+        started: diamondState.started,
+        winner: diamondState.winner,
+        pieces: diamondState.pieces,
+        players: diamondState.players
+      };
+    }
+
+    function diamondOpenChannel(code) {
+      if (diamondState.channel) {
+        try { diamondState.channel.close(); } catch (e) {}
+      }
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('zzapblox_diamond_' + code);
+        ch.onmessage = (evt) => diamondHandleNetMessage(evt.data);
+        diamondState.channel = ch;
+      }
+    }
+
+    function diamondBroadcast(payload) {
+      if (!diamondState.roomCode) return;
+      const msg = { ...payload, from: diamondState.clientId, code: diamondState.roomCode };
+      if (diamondState.channel) {
+        try { diamondState.channel.postMessage(msg); } catch (e) {}
+      }
+      try {
+        localStorage.setItem('zzapblox_diamond_room_' + diamondState.roomCode, JSON.stringify(diamondSerializeState()));
+      } catch (e) {}
+    }
+
+    function diamondHandleNetMessage(msg) {
+      if (!msg || msg.from === diamondState.clientId || msg.code !== diamondState.roomCode) return;
+      if (msg.type === 'join' && diamondState.isHost) {
+        if (!diamondState.players.some(p => p.id === msg.id) && diamondState.players.length < 3) {
+          const seat = [0, 1, 2].find(s => !diamondState.players.some(p => p.seat === s));
+          diamondState.players.push({ id: msg.id, name: msg.name, seat, color: DIAMOND_COLORS[seat] });
+          diamondState.playerCount = Math.max(2, diamondState.players.length);
+          diamondSetStatus(`방 대기 중 (${diamondState.players.length}/3명) - 호스트가 시작할 수 있습니다.`);
+          diamondBroadcast({ type: 'state', state: diamondSerializeState() });
+          diamondRenderPlayers();
+        }
+      } else if (msg.type === 'state' && msg.state) {
+        const st = msg.state;
+        diamondState.playerCount = st.playerCount;
+        diamondState.turn = st.turn;
+        diamondState.started = st.started;
+        diamondState.winner = st.winner;
+        diamondState.pieces = st.pieces || {};
+        diamondState.players = st.players || [];
+        const me = diamondState.players.find(p => p.id === diamondState.clientId);
+        if (me) diamondState.mySeat = me.seat;
+        diamondRenderPlayers();
+        diamondDrawBoard();
+        if (diamondState.winner >= 0) {
+          const wName = diamondState.players.find(p => p.seat === diamondState.winner)?.name || DIAMOND_NAMES[diamondState.winner];
+          diamondSetStatus(`🎉 ${wName} 승리!`);
+        } else if (diamondState.started) {
+          diamondUpdateTurnStatus();
+        } else {
+          diamondSetStatus(`방 대기 중 (${diamondState.players.length}/3명)`);
+        }
+      } else if (msg.type === 'react') {
+        diamondShowToast(`${msg.name}: ${DIAMOND_REACT_MAP[msg.key] || msg.key}`);
+      }
+    }
+
+    function diamondCreateRoom() {
+      const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+      diamondState.mode = 'online';
+      diamondState.roomCode = code;
+      diamondState.isHost = true;
+      diamondState.mySeat = 0;
+      diamondState.started = false;
+      diamondState.playerCount = 2;
+      diamondState.players = [{ id: diamondState.clientId, name: diamondGetMyName(), seat: 0, color: DIAMOND_COLORS[0] }];
+      diamondResetPieces(diamondState.playerCount);
+      diamondOpenChannel(code);
+      diamondBroadcast({ type: 'state', state: diamondSerializeState() });
+
+      const codeBox = document.getElementById('diamond-code-box');
+      const codeText = document.getElementById('diamond-code-text');
+      const startBtn = document.getElementById('diamond-start-btn');
+      const leaveBtn = document.getElementById('diamond-leave-btn');
+      const reacts = document.getElementById('diamond-reacts');
+      if (codeBox) codeBox.classList.remove('hidden');
+      if (codeText) codeText.textContent = code;
+      if (startBtn) startBtn.classList.remove('hidden');
+      if (leaveBtn) leaveBtn.classList.remove('hidden');
+      if (reacts) reacts.classList.remove('hidden');
+
+      diamondSetStatus(`방이 생성되었습니다! 코드(${code})를 공유하거나 바로 시작하세요.`);
+      diamondRenderPlayers();
+      diamondDrawBoard();
+    }
+
+    function diamondJoinRoom() {
+      const input = document.getElementById('diamond-room-input');
+      const code = (input ? input.value : '').trim().toUpperCase();
+      if (code.length < 4) {
+        diamondSetStatus('올바른 방 코드를 입력해 주세요.');
+        return;
+      }
+      diamondState.mode = 'online';
+      diamondState.roomCode = code;
+      diamondState.isHost = false;
+      diamondState.started = false;
+      diamondOpenChannel(code);
+      try {
+        const saved = localStorage.getItem('zzapblox_diamond_room_' + code);
+        if (saved) {
+          const st = JSON.parse(saved);
+          diamondState.players = st.players || [];
+          diamondState.playerCount = st.playerCount || 2;
+          diamondState.pieces = st.pieces || {};
+        }
+      } catch (e) {}
+      if (diamondState.channel) {
+        diamondState.channel.postMessage({
+          type: 'join',
+          code,
+          from: diamondState.clientId,
+          id: diamondState.clientId,
+          name: diamondGetMyName()
+        });
+      }
+      const codeBox = document.getElementById('diamond-code-box');
+      const codeText = document.getElementById('diamond-code-text');
+      const leaveBtn = document.getElementById('diamond-leave-btn');
+      const reacts = document.getElementById('diamond-reacts');
+      if (codeBox) codeBox.classList.remove('hidden');
+      if (codeText) codeText.textContent = code;
+      if (leaveBtn) leaveBtn.classList.remove('hidden');
+      if (reacts) reacts.classList.remove('hidden');
+      diamondSetStatus(`방(${code})에 입장 요청을 보냈습니다.`);
+      diamondRenderPlayers();
+      diamondDrawBoard();
+    }
+
+    function diamondHostStartGame() {
+      if (!diamondState.isHost) return;
+      diamondState.playerCount = Math.max(2, Math.min(3, diamondState.players.length));
+      diamondState.started = true;
+      diamondResetPieces(diamondState.playerCount);
+      diamondUpdateTurnStatus();
+      diamondBroadcast({ type: 'state', state: diamondSerializeState() });
+      diamondRenderPlayers();
+      diamondDrawBoard();
+    }
+
+    function diamondLeaveRoom() {
+      diamondDisconnect(true);
+    }
+
+    function diamondDisconnect(updateMsg = true) {
+      if (diamondState.channel) {
+        try { diamondState.channel.close(); } catch (e) {}
+        diamondState.channel = null;
+      }
+      diamondState.roomCode = '';
+      diamondState.isHost = false;
+      diamondState.mySeat = -1;
+      diamondState.started = false;
+      diamondState.players = [];
+      ['diamond-code-box', 'diamond-start-btn', 'diamond-leave-btn', 'diamond-reacts', 'diamond-rematch-btn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+      if (updateMsg) {
+        diamondSetStatus('연결을 끊었습니다. 다시 방을 만들거나 입장하세요.');
+        diamondRenderPlayers();
+      }
+    }
+
+    function diamondCopyCode() {
+      if (!diamondState.roomCode) return;
+      navigator.clipboard?.writeText(diamondState.roomCode).catch(() => {});
+      diamondShowToast('방 코드가 복사되었습니다!');
+    }
+
+    function diamondCopyInviteLink() {
+      if (!diamondState.roomCode) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('diamond', diamondState.roomCode);
+      navigator.clipboard?.writeText(url.toString()).catch(() => {});
+      diamondShowToast('초대 링크가 복사되었습니다!');
+    }
+
+    function diamondRequestRematch() {
+      if (diamondState.mode === 'local') {
+        diamondRestartLocal();
+        return;
+      }
+      if (diamondState.isHost) {
+        diamondHostStartGame();
+      } else {
+        diamondShowToast('호스트가 재대결을 시작할 수 있습니다.');
+      }
+    }
+
+    function diamondSendReaction(key) {
+      const label = DIAMOND_REACT_MAP[key] || key;
+      diamondShowToast(`나: ${label}`);
+      if (diamondState.mode === 'online' && diamondState.roomCode) {
+        diamondBroadcast({ type: 'react', key, name: diamondGetMyName() });
+      }
+    }
+
+    function diamondSyncProfile() {
+      const me = diamondState.players.find(p => p.id === diamondState.clientId);
+      if (me) {
+        me.name = diamondGetMyName();
+        diamondRenderPlayers();
+      }
+    }
+
+    function diamondApplyInviteFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('diamond');
+        if (code) {
+          const input = document.getElementById('diamond-room-input');
+          if (input) input.value = code.toUpperCase();
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
   </script>
 </body>
 </html>
