@@ -3376,17 +3376,14 @@
         const key = `${q},${r}`;
         if (!set.has(key)) { set.add(key); coords.push({ q, r, key }); }
       };
-      for (let q = -8; q <= 8; q++) {
-        for (let r = -8; r <= 8; r++) {
+      const R = DIAMOND_RADIUS;
+      for (let q = -R * 2; q <= R * 2; q++) {
+        for (let r = -R * 2; r <= R * 2; r++) {
           const s = -q - r;
-          const inCenter = Math.max(Math.abs(q), Math.abs(r), Math.abs(s)) <= DIAMOND_RADIUS;
-          const inTop = r < -DIAMOND_RADIUS && q >= 1 && s >= 1;
-          const inBottom = r > DIAMOND_RADIUS && q <= -1 && s <= -1;
-          const inTopRight = q > DIAMOND_RADIUS && r <= -1 && s <= -1;
-          const inBottomLeft = q < -DIAMOND_RADIUS && r >= 1 && s >= 1;
-          const inTopLeft = s > DIAMOND_RADIUS && q <= -1 && r <= -1;
-          const inBottomRight = s < -DIAMOND_RADIUS && q >= 1 && r >= 1;
-          if (inCenter || inTop || inBottom || inTopRight || inBottomLeft || inTopLeft || inBottomRight) {
+          // 두 정삼각형의 합집합 = 정확한 121칸 6각 별(육각 별)
+          const inTri1 = q <= R && r <= R && s <= R;
+          const inTri2 = q >= -R && r >= -R && s >= -R;
+          if (inTri1 || inTri2) {
             add(q, r);
           }
         }
@@ -3399,13 +3396,15 @@
     ];
 
     function diamondGetZone(q, r) {
+      const R = DIAMOND_RADIUS;
       const s = -q - r;
-      if (r < -DIAMOND_RADIUS && q >= 1 && s >= 1) return 0;      // 위 (빨강 출발)
-      if (r > DIAMOND_RADIUS && q <= -1 && s <= -1) return 3;     // 아래 (빨강 목표)
-      if (q > DIAMOND_RADIUS && r <= -1 && s <= -1) return 1;     // 우상단 (파랑 목표)
-      if (q < -DIAMOND_RADIUS && r >= 1 && s >= 1) return 4;      // 좌하단 (파랑 출발)
-      if (s > DIAMOND_RADIUS && q <= -1 && r <= -1) return 2;     // 좌상단 (초록 목표)
-      if (s < -DIAMOND_RADIUS && q >= 1 && r >= 1) return 5;      // 우하단 (초록 출발)
+      // 시계 방향 구역 번호 (0<->3, 1<->4, 2<->5 마주 봄)
+      if (r < -R && q <= R && s <= R) return 0;     // 위 (빨강 출발)
+      if (q > R && r >= -R && s >= -R) return 1;    // 우상단 (파랑 목표)
+      if (s < -R && q <= R && r <= R) return 2;     // 우하단 (초록 출발)
+      if (r > R && q >= -R && s >= -R) return 3;    // 아래 (빨강 목표)
+      if (q < -R && r <= R && s <= R) return 4;     // 좌하단 (파랑 출발)
+      if (s > R && q >= -R && r >= -R) return 5;    // 좌상단 (초록 목표)
       return -1;
     }
 
@@ -3436,7 +3435,7 @@
     }
 
     function diamondGetStartZones(count) {
-      // 2인: 위(0) vs 아래(3) / 3인: 위(0), 좌하(4), 우하(5)
+      // 2인: 위(0) vs 아래(3) / 3인: 위(0), 좌하(4), 우하(2)
       if (count === 2) {
         return [
           { start: 0, target: 3 },
@@ -3446,7 +3445,7 @@
       return [
         { start: 0, target: 3 },
         { start: 4, target: 1 },
-        { start: 5, target: 2 }
+        { start: 2, target: 5 }
       ];
     }
 
@@ -3506,9 +3505,9 @@
       const size = 460;
       const cx = size / 2;
       const cy = size / 2;
-      const step = 25;
-      const x = cx + step * (Math.sqrt(3) * q + (Math.sqrt(3) / 2) * r) * 0.62;
-      const y = cy + step * (1.5 * r) * 0.62;
+      const step = 16.8;
+      const x = cx + step * (Math.sqrt(3) * q + (Math.sqrt(3) / 2) * r);
+      const y = cy + step * (1.5 * r);
       return { x, y };
     }
 
@@ -3518,28 +3517,91 @@
       const size = 460;
       ctx.clearRect(0, 0, size, size);
 
-      // 배경
+      // 캔버스 배경
       ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#e9ecef';
       ctx.fillRect(0, 0, size, size);
 
-      // 보드 칸 그리기
+      const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const boardFill = isDark ? '#25282b' : '#dfe3e8';
+      const boardBorder = isDark ? '#4a4e54' : '#bcc2c9';
+
+      // 6각 별 외곽 보드판
+      const starVerts = [
+        [4, -8], [4, -4], [8, -4], [4, 0],
+        [4, 4], [0, 4], [-4, 8], [-4, 4],
+        [-8, 4], [-4, 0], [-4, -4], [0, -4]
+      ];
+      ctx.save();
+      ctx.beginPath();
+      starVerts.forEach(([q, r], idx) => {
+        const { x, y } = diamondAxialToPixel(q, r);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 28;
+      ctx.strokeStyle = boardBorder;
+      ctx.stroke();
+      ctx.lineWidth = 24;
+      ctx.strokeStyle = boardFill;
+      ctx.stroke();
+      ctx.fillStyle = boardFill;
+      ctx.fill();
+      ctx.restore();
+
+      // 인접 칸 연결 격자선
+      ctx.beginPath();
+      const positiveDirs = [[1, 0], [0, 1], [1, -1]];
+      DIAMOND_BOARD.coords.forEach(({ q, r }) => {
+        const a = diamondAxialToPixel(q, r);
+        for (const [dq, dr] of positiveDirs) {
+          const nKey = `${q + dq},${r + dr}`;
+          if (DIAMOND_BOARD.set.has(nKey)) {
+            const b = diamondAxialToPixel(q + dq, r + dr);
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+          }
+        }
+      });
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.12)';
+      ctx.stroke();
+
+      // 플레이어별 출발·목표 구역 색상 매핑
+      const activeZones = diamondGetStartZones(diamondState.playerCount);
+      const DIAMOND_TINTS = ['rgba(226, 35, 26, 0.18)', 'rgba(0, 116, 228, 0.18)', 'rgba(0, 176, 111, 0.18)'];
+      const zoneBorderMap = {};
+      const zoneFillMap = {};
+      activeZones.forEach((info, pIdx) => {
+        zoneBorderMap[info.start] = DIAMOND_COLORS[pIdx];
+        zoneFillMap[info.start] = DIAMOND_TINTS[pIdx];
+      });
+
+      // 보드 칸 및 말 그리기
       DIAMOND_BOARD.coords.forEach(({ q, r, key }) => {
         const { x, y } = diamondAxialToPixel(q, r);
         const isValid = diamondState.validMoves.has(key);
         const isSelected = diamondState.selected === key;
+        const z = diamondGetZone(q, r);
 
         ctx.beginPath();
         ctx.arc(x, y, 10, 0, Math.PI * 2);
-        ctx.fillStyle = isValid ? 'rgba(0, 176, 111, 0.35)' : 'rgba(128, 128, 128, 0.22)';
+        ctx.fillStyle = isValid
+          ? 'rgba(0, 176, 111, 0.35)'
+          : (zoneFillMap[z] || (isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.07)'));
         ctx.fill();
-        ctx.lineWidth = isSelected ? 3 : 1;
-        ctx.strokeStyle = isSelected ? '#ffb703' : (isValid ? '#00b06f' : 'rgba(128, 128, 128, 0.4)');
+        ctx.lineWidth = isSelected ? 3 : (isValid ? 2 : 1.1);
+        ctx.strokeStyle = isSelected
+          ? '#ffb703'
+          : (isValid ? '#00b06f' : (zoneBorderMap[z] || (isDark ? 'rgba(255, 255, 255, 0.25)' : 'rgba(0, 0, 0, 0.22)')));
         ctx.stroke();
 
         const pIdx = diamondState.pieces[key];
         if (pIdx !== undefined) {
           ctx.beginPath();
-          ctx.arc(x, y, 8.2, 0, Math.PI * 2);
+          ctx.arc(x, y, 8.4, 0, Math.PI * 2);
           ctx.fillStyle = DIAMOND_COLORS[pIdx] || '#333';
           ctx.fill();
           ctx.lineWidth = isSelected ? 2.5 : 1.5;
@@ -3647,7 +3709,7 @@
       const y = ((evt.clientY - rect.top) / rect.height) * 460;
 
       let bestKey = null;
-      let bestDist = 18;
+      let bestDist = 14.5;
       for (const c of DIAMOND_BOARD.coords) {
         const pt = diamondAxialToPixel(c.q, c.r);
         const d = Math.hypot(pt.x - x, pt.y - y);
