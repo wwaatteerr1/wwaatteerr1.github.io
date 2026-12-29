@@ -3352,7 +3352,6 @@
 
     window.addEventListener('beforeunload', () => { omokDisconnect(true); chessDisconnect(true); othelloDisconnect(true); });
 
-    init();
     /* =====================================================================
      * 💎 2~3인 다이아몬드 게임 (Chinese Checkers 간소화 보드)
      * - 한 화면 2~3인 대전 지원
@@ -3969,6 +3968,8 @@
       } catch (e) {}
       return false;
     }
+
+    init();
   </script>
 </body>
 </html>
