@@ -117,6 +117,7 @@
             <span>내 방 코드:</span>
             <span id="omok-code-text" class="omok-code-text">------</span>
             <button type="button" id="omok-copy-btn" class="omok-btn-sub" style="width:auto;margin:0;" onclick="omokCopyCode()">코드 복사</button>
+            <button type="button" id="omok-copy-link-btn" class="omok-btn-blue" style="width:auto;margin:0;" onclick="omokCopyInviteLink()">초대 링크 복사</button>
           </div>
         </div>
 
@@ -277,6 +278,7 @@
       omokInitCanvas();
       updateUI();
       omokDrawBoard();
+      omokApplyInviteFromUrl();
     }
 
     function updateUI() {
@@ -882,6 +884,37 @@
         navigator.clipboard.writeText(code).then(done).catch(() => omokFallbackCopy(code, done));
       } else {
         omokFallbackCopy(code, done);
+      }
+    }
+
+    function omokCopyInviteLink() {
+      const code = omokState.roomCode;
+      if (!code) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', code);
+      const link = url.toString();
+      const btn = document.getElementById('omok-copy-link-btn');
+      const done = () => {
+        if (!btn) return;
+        btn.textContent = '링크 복사됨!';
+        setTimeout(() => { btn.textContent = '초대 링크 복사'; }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(done).catch(() => omokFallbackCopy(link, done));
+      } else {
+        omokFallbackCopy(link, done);
+      }
+    }
+
+    function omokApplyInviteFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const raw = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (raw.length !== 6) return;
+      if (omokState.mode !== 'online') omokSetMode('online');
+      const input = document.getElementById('omok-room-input');
+      if (input && !input.disabled) {
+        input.value = raw;
+        omokSetStatus(`초대받은 방 코드(${raw})가 입력되었습니다. [입장하기]를 눌러주세요.`);
       }
     }
 
