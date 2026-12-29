@@ -5,171 +5,641 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ZZAPBLOX - 회원 전용 게임 아지트</title>
   <style>
-    :root { --bg: #f2f4f5; --card: #fff; --text: #191b1d; --muted: #606162; --surface: #e9ecef; --border: #d9dadb; --primary: #00b06f; --blue: #0074e4; --danger: #e2231a; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg: #232527; --card: #2b2d2f; --text: #f7f7f8; --muted: #bdbebe; --surface: #393b3d; --border: #46484a; }
+    :root {
+      --bg: #f2f4f5;
+      --bg-elev: #ffffff;
+      --sidebar-bg: #ffffff;
+      --topbar-bg: #ffffff;
+      --surface: #e9ecef;
+      --surface-hover: #dfe3e6;
+      --border: #d4d7db;
+      --text: #191b1d;
+      --muted: #606162;
+      --primary: #00b06f;
+      --primary-hover: #009c62;
+      --blue: #0074e4;
+      --blue-hover: #0062c2;
+      --danger: #e2231a;
+      --gold: #ffb703;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      --radius: 12px;
     }
-    body { font-family: sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
-    .hidden { display: none !important; }
-    .container { max-width: 800px; margin: 0 auto; }
-    .card { background: var(--card); padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
-    input, button { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; }
-    input { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 4px; }
-    button { background: var(--primary); color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-    .avatar-preview { width: 60px; height: 60px; border-radius: 50%; background: #ccc; margin: 10px auto; display: flex; align-items: center; justify-content: center; font-size: 24px; }
-    .color-picker { display: flex; gap: 10px; justify-content: center; margin-bottom: 10px; }
-    .color-btn { width: 30px; height: 30px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
-    .game-area { text-align: center; padding: 40px 20px; }
-    .click-btn { width: 150px; height: 150px; border-radius: 50%; background: #ffb703; font-size: 24px; color: #000; border: 5px solid #c98a00; cursor: pointer; margin: 20px auto; }
-    .click-btn:active { transform: scale(0.95); }
-    .leaderboard { list-style: none; padding: 0; }
-    .leaderboard li { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid var(--border); }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #191b1d;
+        --bg-elev: #232527;
+        --sidebar-bg: #1d1f21;
+        --topbar-bg: #232527;
+        --surface: #2f3235;
+        --surface-hover: #393d41;
+        --border: #3d4043;
+        --text: #f7f7f8;
+        --muted: #b3b5b8;
+        --shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      }
+    }
 
-    /* 네트워크 오목 */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .hidden { display: none !important; }
+
+    button {
+      font-family: inherit;
+      font-weight: 800;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+      transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button:active:not(:disabled) { transform: scale(0.97); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    input {
+      font-family: inherit;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.95rem;
+      width: 100%;
+      outline: none;
+    }
+    input:focus { border-color: var(--primary); }
+
+    .brand-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 900;
+      font-size: 1.25rem;
+      letter-spacing: 0.5px;
+      user-select: none;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--text);
+      position: relative;
+      transform: rotate(12deg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-mark::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--topbar-bg);
+    }
+
+    .auth-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(0, 176, 111, 0.16), transparent 40%),
+        radial-gradient(circle at 80% 80%, rgba(0, 116, 228, 0.16), transparent 42%),
+        var(--bg);
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 28px;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+    .auth-card .brand-logo { font-size: 1.6rem; margin-bottom: 8px; }
+    .auth-sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 22px; }
+    .auth-card input { margin-bottom: 12px; text-align: center; font-weight: 700; }
+    .auth-btn { width: 100%; padding: 13px; font-size: 1rem; }
+    .auth-hint { font-size: 0.78rem; color: var(--muted); margin: 14px 0 0; line-height: 1.4; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: 58px;
+      background: var(--topbar-bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 18px; min-width: 0; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .coin-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-weight: 800;
+      font-size: 0.88rem;
+    }
+    .coin-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2px solid #c98a00;
+      display: inline-block;
+    }
+    .user-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px 4px 4px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      max-width: 160px;
+    }
+    .user-pill-avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #8ac926;
+      border: 2px solid var(--bg-elev);
+      flex-shrink: 0;
+    }
+    .user-pill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .logout-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+    .logout-btn:hover:not(:disabled) { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+    .shell {
+      display: flex;
+      max-width: 1180px;
+      margin: 0 auto;
+      min-height: calc(100vh - 58px);
+    }
+    .sidebar {
+      width: 210px;
+      flex-shrink: 0;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      padding: 16px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: transparent;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.94rem;
+      padding: 10px 12px;
+      border-radius: 8px;
+      text-align: left;
+    }
+    .nav-btn:hover:not(:disabled) { background: var(--surface); }
+    .nav-btn.active { background: var(--surface); color: var(--primary); }
+    .nav-icon { font-size: 1.1rem; width: 22px; text-align: center; }
+
+    .main { flex: 1; min-width: 0; padding: 20px; }
+    .card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+    .section-title {
+      margin: 0 0 14px;
+      font-size: 1.2rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hero {
+      background: linear-gradient(125deg, #1b2838 0%, #0f4c5c 55%, #00b06f 100%);
+      color: #fff;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 24px;
+    }
+    .hero h2 { margin: 0 0 6px; font-size: 1.5rem; font-weight: 900; }
+    .hero p { margin: 0; opacity: 0.9; font-size: 0.92rem; }
+    .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .hero-btn-alt { background: rgba(255, 255, 255, 0.18); color: #fff; border: 1px solid rgba(255, 255, 255, 0.35); }
+    .hero-btn-alt:hover:not(:disabled) { background: rgba(255, 255, 255, 0.28); }
+
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+    .game-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .game-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+    .game-thumb {
+      height: 132px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3.2rem;
+      position: relative;
+      user-select: none;
+    }
+    .thumb-clicker { background: linear-gradient(135deg, #f7971e, #ffd200); }
+    .thumb-omok { background: linear-gradient(135deg, #cfa15e, #7f5539); }
+    .game-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .game-body { padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .game-name { font-weight: 900; font-size: 1.02rem; margin: 0; }
+    .game-desc { color: var(--muted); font-size: 0.82rem; margin: 0; line-height: 1.4; flex: 1; }
+    .play-btn { width: 100%; padding: 10px; font-size: 0.92rem; letter-spacing: 0.5px; }
+
+    .avatar-studio {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .roblox-avatar {
+      width: 120px;
+      height: 150px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      flex-shrink: 0;
+    }
+    .rb-head {
+      width: 40px;
+      height: 36px;
+      border-radius: 10px;
+      background: #f5d061;
+      border: 2px solid rgba(0, 0, 0, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .rb-eye { width: 5px; height: 7px; border-radius: 50%; background: #191b1d; }
+    .rb-torso-row { display: flex; align-items: flex-start; gap: 3px; }
+    .rb-arm { width: 16px; height: 42px; border-radius: 4px; background: #f5d061; border: 2px solid rgba(0, 0, 0, 0.14); }
+    .rb-torso { width: 46px; height: 44px; border-radius: 4px; background: #8ac926; border: 2px solid rgba(0, 0, 0, 0.18); transition: background 0.15s ease; }
+    .rb-legs { display: flex; gap: 4px; margin-top: 3px; }
+    .rb-leg { width: 20px; height: 34px; border-radius: 4px; background: #2c3e50; border: 2px solid rgba(0, 0, 0, 0.18); }
+    .avatar-controls { flex: 1; min-width: 220px; }
+    .color-picker { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .color-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      padding: 0;
+      border: 3px solid transparent;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    }
+    .color-btn.selected { border-color: var(--text); transform: scale(1.08); }
+
+    .clicker-area { text-align: center; padding: 28px 16px; }
+    .click-btn {
+      width: 156px;
+      height: 156px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ffe066, #ffb703 70%, #d99100);
+      font-size: 1.4rem;
+      font-weight: 900;
+      color: #191b1d;
+      border: 6px solid #c98a00;
+      margin: 18px auto;
+      box-shadow: 0 8px 20px rgba(255, 183, 3, 0.35);
+    }
+    .click-btn:hover:not(:disabled) { background: radial-gradient(circle at 35% 30%, #ffea8a, #ffbe1a 70%, #d99100); }
+    .click-btn:active:not(:disabled) { transform: scale(0.94); }
+
+    .leaderboard { list-style: none; padding: 0; margin: 0; }
+    .leaderboard li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+    }
+    .leaderboard li:last-child { border-bottom: none; }
+    .leaderboard li.me { background: rgba(0, 176, 111, 0.12); border-radius: 8px; }
+
     .omok-card { text-align: center; }
     .omok-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
-    .omok-tabs button { flex: 1; background: var(--surface); color: var(--text); border: 1px solid var(--border); margin: 0; }
+    .omok-tabs button { flex: 1; background: var(--surface); color: var(--text); border: 1px solid var(--border); }
     .omok-tabs button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .omok-row { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
-    .omok-row input { flex: 1; min-width: 140px; margin: 0; text-transform: uppercase; letter-spacing: 2px; font-weight: bold; text-align: center; }
-    .omok-row button { width: auto; flex: 0 0 auto; padding: 10px 14px; margin: 0; }
+    .omok-row input { flex: 1; min-width: 150px; text-transform: uppercase; letter-spacing: 2px; font-weight: 800; text-align: center; }
+    .omok-row button { flex: 0 0 auto; }
     .omok-btn-blue { background: var(--blue); }
+    .omok-btn-blue:hover:not(:disabled) { background: var(--blue-hover); }
     .omok-btn-sub { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .omok-btn-sub:hover:not(:disabled) { background: var(--surface-hover); }
     .omok-btn-red { background: var(--danger); }
-    .omok-code-box { display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; margin: 10px 0; flex-wrap: wrap; }
+    .omok-code-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin: 10px 0;
+      flex-wrap: wrap;
+    }
     .omok-code-text { font-size: 1.35rem; font-weight: 900; letter-spacing: 3px; font-family: monospace; }
-    .omok-note { font-size: 0.78rem; color: var(--muted); margin: 6px 0 10px; line-height: 1.4; }
+    .omok-note { font-size: 0.8rem; color: var(--muted); margin: 4px 0 12px; line-height: 1.4; }
     .omok-players { display: flex; gap: 10px; justify-content: space-between; margin: 12px 0; }
-    .omok-player { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: var(--surface); border: 2px solid transparent; border-radius: 8px; padding: 8px 10px; text-align: left; }
+    .omok-player {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 2px solid transparent;
+      border-radius: 10px;
+      padding: 8px 10px;
+      text-align: left;
+    }
     .omok-player.active-turn { border-color: var(--primary); }
-    .omok-p-avatar { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); }
+    .omok-p-avatar { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; border: 2px solid var(--bg-elev); }
     .omok-p-info { min-width: 0; flex: 1; }
-    .omok-p-name { font-weight: bold; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .omok-p-stone { font-size: 0.76rem; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+    .omok-p-name { font-weight: 800; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .omok-p-stone { font-size: 0.76rem; color: var(--muted); display: flex; align-items: center; gap: 5px; }
     .omok-stone-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1px solid #555; }
     .omok-stone-dot.black { background: #191b1d; }
     .omok-stone-dot.white { background: #f8f9fa; }
-    .omok-status { font-weight: bold; font-size: 0.92rem; padding: 8px 12px; border-radius: 6px; background: var(--surface); margin: 10px 0; min-height: 1.4em; }
-    .omok-react-toast { font-size: 0.84rem; min-height: 1.4em; color: var(--blue); font-weight: bold; margin-bottom: 6px; }
+    .omok-status { font-weight: 800; font-size: 0.92rem; padding: 9px 12px; border-radius: 8px; background: var(--surface); margin: 10px 0; min-height: 1.4em; }
+    .omok-react-toast { font-size: 0.84rem; min-height: 1.4em; color: var(--blue); font-weight: 800; margin-bottom: 6px; }
     .omok-board-wrap { max-width: 450px; width: 100%; margin: 10px auto; }
-    #omok-canvas { width: 100%; height: auto; aspect-ratio: 1 / 1; display: block; border-radius: 8px; box-shadow: 0 3px 10px rgba(0,0,0,0.25); touch-action: manipulation; cursor: pointer; }
+    #omok-canvas { width: 100%; height: auto; aspect-ratio: 1 / 1; display: block; border-radius: 10px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28); touch-action: manipulation; cursor: pointer; }
     .omok-reacts { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
-    .omok-react-btn { width: auto; padding: 6px 10px; margin: 0; font-size: 0.8rem; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 999px; }
-    .omok-react-btn:hover:not(:disabled) { background: var(--border); }
+    .omok-react-btn { padding: 6px 12px; font-size: 0.8rem; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 999px; }
+    .omok-react-btn:hover:not(:disabled) { background: var(--surface-hover); }
+
+    @media (max-width: 760px) {
+      .shell { flex-direction: column; }
+      .sidebar {
+        width: 100%;
+        flex-direction: row;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 8px 10px;
+        overflow-x: auto;
+      }
+      .nav-btn { flex: 1; justify-content: center; white-space: nowrap; padding: 8px 10px; font-size: 0.85rem; }
+      .main { padding: 14px; }
+      .topbar { padding: 0 12px; }
+      .user-pill { display: none; }
+    }
   </style>
 </head>
 <body>
 
-  <div class="container">
-    <!-- 로그인/회원가입 화면 -->
-    <div id="auth-screen" class="card">
-      <h2>ZZAPBLOX 로그인</h2>
-      <input type="text" id="username" placeholder="닉네임 입력" />
-      <button onclick="login()">입장하기</button>
+  <div id="auth-screen" class="auth-wrap">
+    <div class="auth-card">
+      <div class="brand-logo"><span class="brand-mark"></span><span>ZZAPBLOX</span></div>
+      <p class="auth-sub">친구와 함께 즐기는 나만의 미니게임 허브</p>
+      <input type="text" id="username" placeholder="닉네임 입력 (예: 블록장인)" maxlength="16" />
+      <button class="auth-btn" onclick="login()">입장하기</button>
+      <p class="auth-hint">닉네임에 이름·전화번호 등 개인정보를 넣지 마세요. 계정은 현재 브라우저에 저장됩니다.</p>
     </div>
+  </div>
 
-    <!-- 메인 대시보드 (로그인 후) -->
-    <div id="app-screen" class="hidden">
-      <div class="card" style="display: flex; justify-content: space-between; align-items: center;">
-        <h2>ZZAPBLOX 허브</h2>
-        <button onclick="logout()" style="width: auto; background: #e2231a;">로그아웃</button>
+  <div id="app-screen" class="hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-logo"><span class="brand-mark"></span><span>ZZAPBLOX</span></div>
       </div>
-
-      <!-- 아바타 시스템 -->
-      <div class="card" style="text-align: center;">
-        <h3>내 아바타</h3>
-        <div id="avatar" class="avatar-preview">👤</div>
-        <p><strong id="display-name">유저명</strong> (코인: <span id="coin-count">0</span>)</p>
-        <div class="color-picker">
-          <div class="color-btn" style="background: #ff595e;" onclick="changeAvatarColor('#ff595e')"></div>
-          <div class="color-btn" style="background: #8ac926;" onclick="changeAvatarColor('#8ac926')"></div>
-          <div class="color-btn" style="background: #1982c4;" onclick="changeAvatarColor('#1982c4')"></div>
-          <div class="color-btn" style="background: #6a4c93;" onclick="changeAvatarColor('#6a4c93')"></div>
+      <div class="topbar-right">
+        <div class="coin-pill" title="보유 코인"><span class="coin-dot"></span><span id="coin-count">0</span></div>
+        <div class="user-pill">
+          <span id="top-avatar" class="user-pill-avatar"></span>
+          <span id="display-name" class="user-pill-name">유저명</span>
         </div>
+        <button class="logout-btn" onclick="logout()">로그아웃</button>
       </div>
+    </header>
 
-      <!-- 미니게임: 멀티플레이어 느낌의 클리커 -->
-      <div class="card game-area">
-        <h3>💰 황금 코인 클리커</h3>
-        <p>코인을 클릭해 점수를 올리세요!</p>
-        <button class="click-btn" onclick="clickCoin()">CLICK!</button>
-      </div>
+    <div class="shell">
+      <nav class="sidebar" aria-label="주요 메뉴">
+        <button type="button" class="nav-btn active" id="nav-home" onclick="switchTab('home')"><span class="nav-icon">🏠</span>홈</button>
+        <button type="button" class="nav-btn" id="nav-omok" onclick="switchTab('omok')"><span class="nav-icon">⚫</span>네트워크 오목</button>
+        <button type="button" class="nav-btn" id="nav-clicker" onclick="switchTab('clicker')"><span class="nav-icon">💰</span>코인 클리커</button>
+        <button type="button" class="nav-btn" id="nav-avatar" onclick="switchTab('avatar')"><span class="nav-icon">🧑</span>아바타</button>
+        <button type="button" class="nav-btn" id="nav-rank" onclick="switchTab('rank')"><span class="nav-icon">🏆</span>랭킹</button>
+      </nav>
 
-      <!-- 미니게임: 2인 네트워크 오목 -->
-      <div class="card omok-card">
-        <h3>⚫⚪ 2인 네트워크 오목</h3>
-        <p class="omok-note">자유룰 (가로·세로·대각선 5목 이상 승리) · 아는 친구와만 방 코드를 공유하고 닉네임에 개인정보를 넣지 마세요.</p>
-
-        <div class="omok-tabs">
-          <button type="button" id="omok-tab-online" class="active" onclick="omokSetMode('online')">온라인 대전 (방 코드)</button>
-          <button type="button" id="omok-tab-local" onclick="omokSetMode('local')">한 화면 2인 대전</button>
-        </div>
-
-        <div id="omok-online-panel">
-          <div class="omok-row">
-            <button type="button" id="omok-create-btn" onclick="omokCreateRoom()">방 만들기</button>
-            <input type="text" id="omok-room-input" placeholder="방 코드 6자리" maxlength="6" autocomplete="off" />
-            <button type="button" id="omok-join-btn" class="omok-btn-blue" onclick="omokJoinRoom()">입장하기</button>
-            <button type="button" id="omok-leave-btn" class="omok-btn-red hidden" onclick="omokLeaveRoom()">연결 끊기</button>
-          </div>
-          <div id="omok-code-box" class="omok-code-box hidden">
-            <span>내 방 코드:</span>
-            <span id="omok-code-text" class="omok-code-text">------</span>
-            <button type="button" id="omok-copy-btn" class="omok-btn-sub" style="width:auto;margin:0;" onclick="omokCopyCode()">코드 복사</button>
-            <button type="button" id="omok-copy-link-btn" class="omok-btn-blue" style="width:auto;margin:0;" onclick="omokCopyInviteLink()">초대 링크 복사</button>
-          </div>
-        </div>
-
-        <div class="omok-players">
-          <div class="omok-player" id="omok-p1-card">
-            <div class="omok-p-avatar" id="omok-p1-avatar"></div>
-            <div class="omok-p-info">
-              <div class="omok-p-name" id="omok-p1-name">나</div>
-              <div class="omok-p-stone"><span class="omok-stone-dot black" id="omok-p1-dot"></span><span id="omok-p1-label">흑돌</span></div>
+      <main class="main">
+        <section id="tab-home">
+          <div class="card hero">
+            <div>
+              <h2><span id="hero-name">플레이어</span>님, 환영해요!</h2>
+              <p>원하는 체험을 골라 바로 플레이하고 코인을 모아 보세요.</p>
+            </div>
+            <div class="hero-actions">
+              <button type="button" onclick="switchTab('omok')">오목 바로 시작</button>
+              <button type="button" class="hero-btn-alt" onclick="switchTab('avatar')">아바타 꾸미기</button>
             </div>
           </div>
-          <div class="omok-player" id="omok-p2-card">
-            <div class="omok-p-avatar" id="omok-p2-avatar"></div>
-            <div class="omok-p-info">
-              <div class="omok-p-name" id="omok-p2-name">대기 중</div>
-              <div class="omok-p-stone"><span class="omok-stone-dot white" id="omok-p2-dot"></span><span id="omok-p2-label">백돌</span></div>
+
+          <h3 class="section-title">🎮 추천 게임</h3>
+          <div class="game-grid">
+            <div class="game-card">
+              <div class="game-thumb thumb-omok"><span class="game-badge">2인 · 온라인</span>⚫⚪</div>
+              <div class="game-body">
+                <p class="game-name">2인 네트워크 오목</p>
+                <p class="game-desc">방 코드·초대 링크로 친구와 실시간 대전하거나 한 화면에서 둘 수 있어요.</p>
+                <button type="button" class="play-btn" onclick="switchTab('omok')">▶ PLAY</button>
+              </div>
+            </div>
+            <div class="game-card">
+              <div class="game-thumb thumb-clicker"><span class="game-badge">싱글 · 보상</span>🪙</div>
+              <div class="game-body">
+                <p class="game-name">황금 코인 클리커</p>
+                <p class="game-desc">황금 코인을 빠르게 클릭해 점수와 랭킹을 끌어올려 보세요.</p>
+                <button type="button" class="play-btn" onclick="switchTab('clicker')">▶ PLAY</button>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div id="omok-status" class="omok-status">방 만들기 또는 방 코드 입장으로 대전을 시작하세요.</div>
-        <div id="omok-react-toast" class="omok-react-toast"></div>
+        <section id="tab-omok" class="hidden">
+          <div class="card omok-card">
+            <h3 class="section-title" style="justify-content:center;">⚫⚪ 2인 네트워크 오목</h3>
+            <p class="omok-note">자유룰 (가로·세로·대각선 5목 이상 승리) · 아는 친구와만 방 코드·초대 링크를 공유하세요.</p>
 
-        <div class="omok-board-wrap">
-          <canvas id="omok-canvas" aria-label="오목판"></canvas>
-        </div>
+            <div class="omok-tabs">
+              <button type="button" id="omok-tab-online" class="active" onclick="omokSetMode('online')">온라인 대전 (방 코드)</button>
+              <button type="button" id="omok-tab-local" onclick="omokSetMode('local')">한 화면 2인 대전</button>
+            </div>
 
-        <div class="omok-row">
-          <button type="button" id="omok-rematch-btn" class="omok-btn-blue hidden" onclick="omokRequestRematch()">재대결 요청</button>
-        </div>
+            <div id="omok-online-panel">
+              <div class="omok-row">
+                <button type="button" id="omok-create-btn" onclick="omokCreateRoom()">방 만들기</button>
+                <input type="text" id="omok-room-input" placeholder="방 코드 6자리" maxlength="6" autocomplete="off" />
+                <button type="button" id="omok-join-btn" class="omok-btn-blue" onclick="omokJoinRoom()">입장하기</button>
+                <button type="button" id="omok-leave-btn" class="omok-btn-red hidden" onclick="omokLeaveRoom()">연결 끊기</button>
+              </div>
+              <div id="omok-code-box" class="omok-code-box hidden">
+                <span>내 방 코드:</span>
+                <span id="omok-code-text" class="omok-code-text">------</span>
+                <button type="button" id="omok-copy-btn" class="omok-btn-sub" onclick="omokCopyCode()">코드 복사</button>
+                <button type="button" id="omok-copy-link-btn" class="omok-btn-blue" onclick="omokCopyInviteLink()">초대 링크 복사</button>
+              </div>
+            </div>
 
-        <div id="omok-reacts" class="omok-reacts hidden">
-          <button type="button" class="omok-react-btn" onclick="omokSendReaction('hi')">안녕!</button>
-          <button type="button" class="omok-react-btn" onclick="omokSendReaction('nice')">좋은 수!</button>
-          <button type="button" class="omok-react-btn" onclick="omokSendReaction('wait')">잠깐만요</button>
-          <button type="button" class="omok-react-btn" onclick="omokSendReaction('fun')">재밌네요!</button>
-          <button type="button" class="omok-react-btn" onclick="omokSendReaction('again')">한 판 더!</button>
-        </div>
-      </div>
+            <div class="omok-players">
+              <div class="omok-player" id="omok-p1-card">
+                <div class="omok-p-avatar" id="omok-p1-avatar"></div>
+                <div class="omok-p-info">
+                  <div class="omok-p-name" id="omok-p1-name">나</div>
+                  <div class="omok-p-stone"><span class="omok-stone-dot black" id="omok-p1-dot"></span><span id="omok-p1-label">흑돌</span></div>
+                </div>
+              </div>
+              <div class="omok-player" id="omok-p2-card">
+                <div class="omok-p-avatar" id="omok-p2-avatar"></div>
+                <div class="omok-p-info">
+                  <div class="omok-p-name" id="omok-p2-name">대기 중</div>
+                  <div class="omok-p-stone"><span class="omok-stone-dot white" id="omok-p2-dot"></span><span id="omok-p2-label">백돌</span></div>
+                </div>
+              </div>
+            </div>
 
-      <!-- 랭킹 보드 (Mock 멀티플레이어) -->
-      <div class="card">
-        <h3>🏆 실시간 랭킹 (시뮬레이션)</h3>
-        <ul id="leaderboard" class="leaderboard">
-          <!-- 랭킹 데이터가 들어갈 곳 -->
-        </ul>
-      </div>
+            <div id="omok-status" class="omok-status">방 만들기 또는 방 코드 입장으로 대전을 시작하세요.</div>
+            <div id="omok-react-toast" class="omok-react-toast"></div>
+
+            <div class="omok-board-wrap">
+              <canvas id="omok-canvas" aria-label="오목판"></canvas>
+            </div>
+
+            <div class="omok-row">
+              <button type="button" id="omok-rematch-btn" class="omok-btn-blue hidden" onclick="omokRequestRematch()">재대결 요청</button>
+            </div>
+
+            <div id="omok-reacts" class="omok-reacts hidden">
+              <button type="button" class="omok-react-btn" onclick="omokSendReaction('hi')">안녕!</button>
+              <button type="button" class="omok-react-btn" onclick="omokSendReaction('nice')">좋은 수!</button>
+              <button type="button" class="omok-react-btn" onclick="omokSendReaction('wait')">잠깐만요</button>
+              <button type="button" class="omok-react-btn" onclick="omokSendReaction('fun')">재밌네요!</button>
+              <button type="button" class="omok-react-btn" onclick="omokSendReaction('again')">한 판 더!</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-clicker" class="hidden">
+          <div class="card clicker-area">
+            <h3 class="section-title" style="justify-content:center;">💰 황금 코인 클리커</h3>
+            <p style="color:var(--muted);margin:0;">클릭할 때마다 +1 코인이 바로 적립됩니다.</p>
+            <button type="button" class="click-btn" onclick="clickCoin()">CLICK!</button>
+            <p style="font-weight:800;margin:0;">현재 보유 코인: <span id="clicker-coin-count">0</span></p>
+          </div>
+        </section>
+
+        <section id="tab-avatar" class="hidden">
+          <div class="card">
+            <h3 class="section-title">🧑 내 블록 아바타</h3>
+            <div class="avatar-studio">
+              <div class="roblox-avatar" aria-label="아바타 미리보기">
+                <div class="rb-head"><span class="rb-eye"></span><span class="rb-eye"></span></div>
+                <div class="rb-torso-row">
+                  <div class="rb-arm"></div>
+                  <div id="avatar-torso" class="rb-torso"></div>
+                  <div class="rb-arm"></div>
+                </div>
+                <div class="rb-legs"><div class="rb-leg"></div><div class="rb-leg"></div></div>
+              </div>
+              <div class="avatar-controls">
+                <p style="margin:0 0 6px;font-weight:800;">상의 색상 선택</p>
+                <p style="margin:0;color:var(--muted);font-size:0.86rem;">고른 색상은 오목 대전 화면의 내 프로필에도 바로 반영됩니다.</p>
+                <div class="color-picker">
+                  <button type="button" class="color-btn" data-color="#ff595e" style="background:#ff595e;" aria-label="빨강" onclick="changeAvatarColor('#ff595e')"></button>
+                  <button type="button" class="color-btn" data-color="#8ac926" style="background:#8ac926;" aria-label="연두" onclick="changeAvatarColor('#8ac926')"></button>
+                  <button type="button" class="color-btn" data-color="#1982c4" style="background:#1982c4;" aria-label="파랑" onclick="changeAvatarColor('#1982c4')"></button>
+                  <button type="button" class="color-btn" data-color="#6a4c93" style="background:#6a4c93;" aria-label="보라" onclick="changeAvatarColor('#6a4c93')"></button>
+                  <button type="button" class="color-btn" data-color="#ffb703" style="background:#ffb703;" aria-label="노랑" onclick="changeAvatarColor('#ffb703')"></button>
+                  <button type="button" class="color-btn" data-color="#2ec4b6" style="background:#2ec4b6;" aria-label="민트" onclick="changeAvatarColor('#2ec4b6')"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-rank" class="hidden">
+          <div class="card">
+            <h3 class="section-title">🏆 코인 랭킹 (시뮬레이션)</h3>
+            <ul id="leaderboard" class="leaderboard"></ul>
+          </div>
+        </section>
+      </main>
     </div>
   </div>
 
   <script>
-    let user = { name: '', coins: 0, color: '#ccc' };
+    let user = { name: '', coins: 0, color: '#8ac926' };
     let mockPlayers = [
       { name: '초보자123', coins: 150 },
       { name: '프로게이머', coins: 890 },
@@ -179,6 +649,7 @@
     const STORAGE_USERS_KEY = 'zzapblox_users';
     const STORAGE_SESSION_KEY = 'zzapblox_session';
     const LEGACY_USER_KEY = 'zzapblox_user';
+    const TABS = ['home', 'omok', 'clicker', 'avatar', 'rank'];
 
     function loadUsers() {
       try {
@@ -194,13 +665,26 @@
 
     function sanitizeUser(data, fallbackName) {
       const obj = data && typeof data === 'object' ? data : {};
-      const name = typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : (fallbackName || '');
+      const name = typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim().slice(0, 16) : (fallbackName || '');
       const coins = typeof obj.coins === 'number' && Number.isFinite(obj.coins) && obj.coins >= 0 ? Math.floor(obj.coins) : 0;
       const color = typeof obj.color === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(obj.color) ? obj.color : '#8ac926';
       return { name, coins, color };
     }
 
-    // 앱 초기화
+    function switchTab(tab) {
+      if (!TABS.includes(tab)) return;
+      TABS.forEach((t) => {
+        const section = document.getElementById('tab-' + t);
+        const btn = document.getElementById('nav-' + t);
+        if (section) section.classList.toggle('hidden', t !== tab);
+        if (btn) btn.classList.toggle('active', t === tab);
+      });
+      if (tab === 'omok') {
+        omokInitCanvas();
+        omokDrawBoard();
+      }
+    }
+
     function init() {
       const users = loadUsers();
       const activeName = localStorage.getItem(STORAGE_SESSION_KEY);
@@ -225,9 +709,8 @@
       }
     }
 
-    // 로그인
     function login() {
-      const name = document.getElementById('username').value.trim();
+      const name = document.getElementById('username').value.trim().slice(0, 16);
       if (!name) return alert('닉네임을 입력해주세요!');
       const users = loadUsers();
       user = Object.prototype.hasOwnProperty.call(users, name)
@@ -237,32 +720,33 @@
       showApp();
     }
 
-    // 로그아웃
+    document.getElementById('username').addEventListener('keydown', (evt) => {
+      if (evt.key === 'Enter') login();
+    });
+
     function logout() {
       omokDisconnect(false);
       localStorage.removeItem(STORAGE_SESSION_KEY);
       localStorage.removeItem(LEGACY_USER_KEY);
-      user = { name: '', coins: 0, color: '#ccc' };
+      user = { name: '', coins: 0, color: '#8ac926' };
       document.getElementById('app-screen').classList.add('hidden');
       document.getElementById('auth-screen').classList.remove('hidden');
     }
 
-    // 아바타 색상 변경
     function changeAvatarColor(color) {
+      if (!/^#[0-9a-fA-F]{3,6}$/.test(color)) return;
       user.color = color;
       saveUser();
       updateUI();
       omokSyncProfile();
     }
 
-    // 코인 클릭
     function clickCoin() {
       user.coins += 1;
       saveUser();
       updateUI();
     }
 
-    // 데이터 저장
     function saveUser() {
       if (!user.name) return;
       const users = loadUsers();
@@ -271,36 +755,44 @@
       localStorage.setItem(STORAGE_SESSION_KEY, user.name);
     }
 
-    // UI 업데이트 및 화면 전환
     function showApp() {
       document.getElementById('auth-screen').classList.add('hidden');
       document.getElementById('app-screen').classList.remove('hidden');
       omokInitCanvas();
       updateUI();
       omokDrawBoard();
-      omokApplyInviteFromUrl();
+      const invited = omokApplyInviteFromUrl();
+      switchTab(invited ? 'omok' : 'home');
     }
 
     function updateUI() {
-      document.getElementById('display-name').innerText = user.name;
-      document.getElementById('coin-count').innerText = user.coins;
-      document.getElementById('avatar').style.background = user.color;
+      document.getElementById('display-name').textContent = user.name;
+      document.getElementById('hero-name').textContent = user.name;
+      document.getElementById('coin-count').textContent = user.coins;
+      document.getElementById('clicker-coin-count').textContent = user.coins;
+      document.getElementById('top-avatar').style.background = user.color;
+      document.getElementById('avatar-torso').style.background = user.color;
+
+      document.querySelectorAll('.color-btn').forEach((btn) => {
+        btn.classList.toggle('selected', btn.dataset.color === user.color);
+      });
+
       updateLeaderboard();
       omokRenderPlayers();
     }
 
-    // 랭킹 보드 업데이트
     function updateLeaderboard() {
       const board = document.getElementById('leaderboard');
-      const allPlayers = [...mockPlayers, user].sort((a, b) => b.coins - a.coins);
+      const allPlayers = [...mockPlayers, { name: user.name, coins: user.coins, isMe: true }].sort((a, b) => b.coins - a.coins);
 
       board.textContent = '';
       allPlayers.forEach((p, index) => {
         const li = document.createElement('li');
+        if (p.isMe) li.className = 'me';
         const nameSpan = document.createElement('span');
         const coinSpan = document.createElement('span');
 
-        nameSpan.textContent = `${index + 1}위: ${p.name}`;
+        nameSpan.textContent = `${index + 1}위 · ${p.name}${p.isMe ? ' (나)' : ''}`;
         coinSpan.textContent = `${p.coins} 코인`;
 
         li.append(nameSpan, coinSpan);
@@ -308,9 +800,7 @@
       });
     }
 
-    /* =================================================================
-       2인 네트워크 오목 (WebRTC P2P - PeerJS + 한 화면 2인 대전)
-       ================================================================= */
+    /* 2인 네트워크 오목 (WebRTC P2P - PeerJS + 한 화면 2인 대전) */
     const OMOK_SIZE = 15;
     const OMOK_CANVAS_SIZE = 450;
     const OMOK_PAD = 24;
@@ -434,9 +924,7 @@
           try {
             await omokLoadScript(url);
             if (typeof window.Peer === 'function') return;
-          } catch (e) {
-            // 다음 CDN으로 재시도
-          }
+          } catch (e) {}
         }
         omokPeerLoadPromise = null;
         throw new Error('PeerJS 로드 실패');
@@ -512,7 +1000,6 @@
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, OMOK_CANVAS_SIZE, OMOK_CANVAS_SIZE);
 
-      // 격자선
       ctx.strokeStyle = '#5a3f1f';
       ctx.lineWidth = 1.1;
       for (let i = 0; i < OMOK_SIZE; i++) {
@@ -527,12 +1014,10 @@
         ctx.stroke();
       }
 
-      // 테두리 강조
       ctx.strokeStyle = '#422c14';
       ctx.lineWidth = 2;
       ctx.strokeRect(OMOK_PAD, OMOK_PAD, OMOK_CANVAS_SIZE - OMOK_PAD * 2, OMOK_CANVAS_SIZE - OMOK_PAD * 2);
 
-      // 화점
       const stars = [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]];
       ctx.fillStyle = '#422c14';
       for (const [r, c] of stars) {
@@ -541,7 +1026,6 @@
         ctx.fill();
       }
 
-      // 호버 미리보기
       if (omokState.hoverCell && omokCanMoveNow()) {
         const { row, col } = omokState.hoverCell;
         if (omokState.board[row][col] === 0) {
@@ -558,7 +1042,6 @@
         }
       }
 
-      // 돌 렌더링
       const radius = OMOK_STEP * 0.43;
       for (let r = 0; r < OMOK_SIZE; r++) {
         for (let c = 0; c < OMOK_SIZE; c++) {
@@ -596,7 +1079,6 @@
         }
       }
 
-      // 마지막 수 표시
       if (omokState.lastMove) {
         const { row, col } = omokState.lastMove;
         const px = OMOK_PAD + col * OMOK_STEP;
@@ -607,7 +1089,6 @@
         ctx.fill();
       }
 
-      // 승리 라인 강조
       if (omokState.winLine.length > 0) {
         ctx.strokeStyle = '#ffb703';
         ctx.lineWidth = 3;
@@ -909,13 +1390,14 @@
     function omokApplyInviteFromUrl() {
       const params = new URLSearchParams(window.location.search);
       const raw = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (raw.length !== 6) return;
+      if (raw.length !== 6) return false;
       if (omokState.mode !== 'online') omokSetMode('online');
       const input = document.getElementById('omok-room-input');
       if (input && !input.disabled) {
         input.value = raw;
         omokSetStatus(`초대받은 방 코드(${raw})가 입력되었습니다. [입장하기]를 눌러주세요.`);
       }
+      return true;
     }
 
     function omokFallbackCopy(text, cb) {
@@ -1053,7 +1535,7 @@
 
       peer.on('open', () => {
         if (omokState.attemptId !== myAttempt) { try { peer.destroy(); } catch (e) {} return; }
-        omokSetStatus('방 생성 완료! 친구에게 코드를 공유하고 입장을 기다리는 중...');
+        omokSetStatus('방 생성 완료! 친구에게 코드나 초대 링크를 공유하고 기다리는 중...');
         omokUpdateControls();
       });
       peer.on('connection', (conn) => {
