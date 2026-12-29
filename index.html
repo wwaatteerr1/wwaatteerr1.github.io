@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ZZAPBLOX - 회원 전용 게임 아지트</title>
+  <style>
+    /* 기본 스타일 요약 적용 */
+    :root { color-scheme: light dark; --bg-page: #f2f4f5; --text-primary: #191b1d; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg-page: #232527; --text-primary: #f7f7f8; }
+    }
+    body { font-family: sans-serif; background: var(--bg-page); color: var(--text-primary); margin: 0; }
+    #auth-gate { display: flex; height: 100vh; align-items: center; justify-content: center; }
+    .auth-card { background: #fff; padding: 2rem; border-radius: 8px; color: #000; text-align: center; }
+    #app-shell { display: none; }
+  </style>
+</head>
+<body>
+  <section id="auth-gate">
+    <div class="auth-card">
+      <h1>ZZAPBLOX</h1>
+      <p>회원 전용 게임 아지트</p>
+      <button onclick="login()">임시 로그인</button>
+    </div>
+  </section>
+
+  <div id="app-shell">
+    <header><h1>ZZAPBLOX 메인 허브</h1></header>
+    <main>
+      <div id="view-home">
+        <h2>로블록스와 같은 게임 생태계 구축 준비 완료!</h2>
+        <p>코드가 잘려 기본적인 구조로 먼저 생성했습니다. 추가하고 싶은 기능이나 코드를 알려주세요.</p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function login() {
+      document.getElementById('auth-gate').style.display = 'none';
+      document.getElementById('app-shell').style.display = 'block';
+    }
+  </script>
+</body>
+</html>
