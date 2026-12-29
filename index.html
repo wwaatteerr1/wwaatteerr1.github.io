@@ -795,7 +795,8 @@
 
         <section id="tab-rank" class="hidden">
           <div class="card">
-            <h3 class="section-title">🏆 코인 랭킹 (시뮬레이션)</h3>
+            <h3 class="section-title">🏆 코인 랭킹</h3>
+            <p class="omok-note" style="margin-top:-6px;">현재 브라우저에 등록된 실제 계정들의 코인 순위입니다.</p>
             <ul id="leaderboard" class="leaderboard"></ul>
           </div>
         </section>
@@ -805,11 +806,6 @@
 
   <script>
     let user = { name: '', coins: 0, color: '#8ac926' };
-    let mockPlayers = [
-      { name: '초보자123', coins: 150 },
-      { name: '프로게이머', coins: 890 },
-      { name: '로블록스장인', coins: 420 }
-    ];
 
     const STORAGE_USERS_KEY = 'zzapblox_users';
     const STORAGE_SESSION_KEY = 'zzapblox_session';
@@ -849,6 +845,8 @@
         omokDrawBoard();
       } else if (tab === 'chess') {
         chessRenderBoard();
+      } else if (tab === 'rank') {
+        updateLeaderboard();
       }
     }
 
@@ -954,9 +952,28 @@
 
     function updateLeaderboard() {
       const board = document.getElementById('leaderboard');
-      const allPlayers = [...mockPlayers, { name: user.name, coins: user.coins, isMe: true }].sort((a, b) => b.coins - a.coins);
+      const users = loadUsers();
+      const allPlayers = Object.keys(users)
+        .map((key) => {
+          const parsed = sanitizeUser(users[key], key);
+          return { name: parsed.name, coins: parsed.coins, color: parsed.color, isMe: parsed.name === user.name };
+        })
+        .filter((p) => p.name)
+        .sort((a, b) => (b.coins - a.coins) || a.name.localeCompare(b.name, 'ko'));
+
+      if (user.name && !allPlayers.some((p) => p.isMe)) {
+        allPlayers.push({ name: user.name, coins: user.coins, color: user.color, isMe: true });
+        allPlayers.sort((a, b) => (b.coins - a.coins) || a.name.localeCompare(b.name, 'ko'));
+      }
 
       board.textContent = '';
+      if (allPlayers.length === 0) {
+        const empty = document.createElement('li');
+        empty.textContent = '아직 등록된 사용자가 없습니다.';
+        board.appendChild(empty);
+        return;
+      }
+
       allPlayers.forEach((p, index) => {
         const li = document.createElement('li');
         if (p.isMe) li.className = 'me';
