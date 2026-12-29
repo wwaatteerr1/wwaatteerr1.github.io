@@ -2,44 +2,211 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ZZAPBLOX - 회원 전용 게임 아지트</title>
   <style>
-    /* 기본 스타일 요약 적용 */
-    :root { color-scheme: light dark; --bg-page: #f2f4f5; --text-primary: #191b1d; }
+    :root { --bg: #f2f4f5; --card: #fff; --text: #191b1d; --primary: #00b06f; }
     @media (prefers-color-scheme: dark) {
-      :root { --bg-page: #232527; --text-primary: #f7f7f8; }
+      :root { --bg: #232527; --card: #2b2d2f; --text: #f7f7f8; }
     }
-    body { font-family: sans-serif; background: var(--bg-page); color: var(--text-primary); margin: 0; }
-    #auth-gate { display: flex; height: 100vh; align-items: center; justify-content: center; }
-    .auth-card { background: #fff; padding: 2rem; border-radius: 8px; color: #000; text-align: center; }
-    #app-shell { display: none; }
+    body { font-family: sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+    .hidden { display: none !important; }
+    .container { max-width: 800px; margin: 0 auto; }
+    .card { background: var(--card); padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    input, button { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+    button { background: var(--primary); color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    .avatar-preview { width: 60px; height: 60px; border-radius: 50%; background: #ccc; margin: 10px auto; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+    .color-picker { display: flex; gap: 10px; justify-content: center; margin-bottom: 10px; }
+    .color-btn { width: 30px; height: 30px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
+    .game-area { text-align: center; padding: 40px 20px; }
+    .click-btn { width: 150px; height: 150px; border-radius: 50%; background: #ffb703; font-size: 24px; color: #000; border: 5px solid #c98a00; cursor: pointer; margin: 20px auto; }
+    .click-btn:active { transform: scale(0.95); }
+    .leaderboard { list-style: none; padding: 0; }
+    .leaderboard li { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #ddd; }
   </style>
 </head>
 <body>
-  <section id="auth-gate">
-    <div class="auth-card">
-      <h1>ZZAPBLOX</h1>
-      <p>회원 전용 게임 아지트</p>
-      <button onclick="login()">임시 로그인</button>
-    </div>
-  </section>
 
-  <div id="app-shell">
-    <header><h1>ZZAPBLOX 메인 허브</h1></header>
-    <main>
-      <div id="view-home">
-        <h2>로블록스와 같은 게임 생태계 구축 준비 완료!</h2>
-        <p>코드가 잘려 기본적인 구조로 먼저 생성했습니다. 추가하고 싶은 기능이나 코드를 알려주세요.</p>
+  <div class="container">
+    <!-- 로그인/회원가입 화면 -->
+    <div id="auth-screen" class="card">
+      <h2>ZZAPBLOX 로그인</h2>
+      <input type="text" id="username" placeholder="닉네임 입력" />
+      <button onclick="login()">입장하기</button>
+    </div>
+
+    <!-- 메인 대시보드 (로그인 후) -->
+    <div id="app-screen" class="hidden">
+      <div class="card" style="display: flex; justify-content: space-between; align-items: center;">
+        <h2>ZZAPBLOX 허브</h2>
+        <button onclick="logout()" style="width: auto; background: #e2231a;">로그아웃</button>
       </div>
-    </main>
+
+      <!-- 아바타 시스템 -->
+      <div class="card" style="text-align: center;">
+        <h3>내 아바타</h3>
+        <div id="avatar" class="avatar-preview">👤</div>
+        <p><strong id="display-name">유저명</strong> (코인: <span id="coin-count">0</span>)</p>
+        <div class="color-picker">
+          <div class="color-btn" style="background: #ff595e;" onclick="changeAvatarColor('#ff595e')"></div>
+          <div class="color-btn" style="background: #8ac926;" onclick="changeAvatarColor('#8ac926')"></div>
+          <div class="color-btn" style="background: #1982c4;" onclick="changeAvatarColor('#1982c4')"></div>
+          <div class="color-btn" style="background: #6a4c93;" onclick="changeAvatarColor('#6a4c93')"></div>
+        </div>
+      </div>
+
+      <!-- 미니게임: 멀티플레이어 느낌의 클리커 -->
+      <div class="card game-area">
+        <h3>💰 황금 코인 클리커</h3>
+        <p>코인을 클릭해 점수를 올리세요!</p>
+        <button class="click-btn" onclick="clickCoin()">CLICK!</button>
+      </div>
+
+      <!-- 랭킹 보드 (Mock 멀티플레이어) -->
+      <div class="card">
+        <h3>🏆 실시간 랭킹 (시뮬레이션)</h3>
+        <ul id="leaderboard" class="leaderboard">
+          <!-- 랭킹 데이터가 들어갈 곳 -->
+        </ul>
+      </div>
+    </div>
   </div>
 
   <script>
-    function login() {
-      document.getElementById('auth-gate').style.display = 'none';
-      document.getElementById('app-shell').style.display = 'block';
+    let user = { name: '', coins: 0, color: '#ccc' };
+    let mockPlayers = [
+      { name: '초보자123', coins: 150 },
+      { name: '프로게이머', coins: 890 },
+      { name: '로블록스장인', coins: 420 }
+    ];
+
+    const STORAGE_USERS_KEY = 'zzapblox_users';
+    const STORAGE_SESSION_KEY = 'zzapblox_session';
+    const LEGACY_USER_KEY = 'zzapblox_user';
+
+    function loadUsers() {
+      try {
+        const raw = localStorage.getItem(STORAGE_USERS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? Object.assign(Object.create(null), parsed)
+          : Object.create(null);
+      } catch (e) {
+        return Object.create(null);
+      }
     }
+
+    function sanitizeUser(data, fallbackName) {
+      const obj = data && typeof data === 'object' ? data : {};
+      const name = typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : (fallbackName || '');
+      const coins = typeof obj.coins === 'number' && Number.isFinite(obj.coins) && obj.coins >= 0 ? Math.floor(obj.coins) : 0;
+      const color = typeof obj.color === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(obj.color) ? obj.color : '#8ac926';
+      return { name, coins, color };
+    }
+
+    // 앱 초기화
+    function init() {
+      const users = loadUsers();
+      const activeName = localStorage.getItem(STORAGE_SESSION_KEY);
+      if (activeName && Object.prototype.hasOwnProperty.call(users, activeName)) {
+        user = sanitizeUser(users[activeName], activeName);
+        showApp();
+        return;
+      }
+      const legacyRaw = localStorage.getItem(LEGACY_USER_KEY);
+      if (legacyRaw) {
+        try {
+          const legacyUser = sanitizeUser(JSON.parse(legacyRaw));
+          if (legacyUser.name) {
+            user = legacyUser;
+            saveUser();
+            localStorage.removeItem(LEGACY_USER_KEY);
+            showApp();
+          }
+        } catch (e) {
+          localStorage.removeItem(LEGACY_USER_KEY);
+        }
+      }
+    }
+
+    // 로그인
+    function login() {
+      const name = document.getElementById('username').value.trim();
+      if (!name) return alert('닉네임을 입력해주세요!');
+      const users = loadUsers();
+      user = Object.prototype.hasOwnProperty.call(users, name)
+        ? sanitizeUser(users[name], name)
+        : { name, coins: 0, color: '#8ac926' };
+      saveUser();
+      showApp();
+    }
+
+    // 로그아웃
+    function logout() {
+      localStorage.removeItem(STORAGE_SESSION_KEY);
+      localStorage.removeItem(LEGACY_USER_KEY);
+      user = { name: '', coins: 0, color: '#ccc' };
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+    }
+
+    // 아바타 색상 변경
+    function changeAvatarColor(color) {
+      user.color = color;
+      saveUser();
+      updateUI();
+    }
+
+    // 코인 클릭
+    function clickCoin() {
+      user.coins += 1;
+      saveUser();
+      updateUI();
+    }
+
+    // 데이터 저장
+    function saveUser() {
+      if (!user.name) return;
+      const users = loadUsers();
+      users[user.name] = user;
+      localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(users));
+      localStorage.setItem(STORAGE_SESSION_KEY, user.name);
+    }
+
+    // UI 업데이트 및 화면 전환
+    function showApp() {
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('hidden');
+      updateUI();
+    }
+
+    function updateUI() {
+      document.getElementById('display-name').innerText = user.name;
+      document.getElementById('coin-count').innerText = user.coins;
+      document.getElementById('avatar').style.background = user.color;
+      updateLeaderboard();
+    }
+
+    // 랭킹 보드 업데이트
+    function updateLeaderboard() {
+      const board = document.getElementById('leaderboard');
+      const allPlayers = [...mockPlayers, user].sort((a, b) => b.coins - a.coins);
+
+      board.textContent = '';
+      allPlayers.forEach((p, index) => {
+        const li = document.createElement('li');
+        const nameSpan = document.createElement('span');
+        const coinSpan = document.createElement('span');
+
+        nameSpan.textContent = `${index + 1}위: ${p.name}`;
+        coinSpan.textContent = `${p.coins} 코인`;
+
+        li.append(nameSpan, coinSpan);
+        board.appendChild(li);
+      });
+    }
+
+    init();
   </script>
 </body>
 </html>
