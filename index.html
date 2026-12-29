@@ -5,16 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ZZAPBLOX - 회원 전용 게임 아지트</title>
   <style>
-    :root { --bg: #f2f4f5; --card: #fff; --text: #191b1d; --primary: #00b06f; }
+    :root { --bg: #f2f4f5; --card: #fff; --text: #191b1d; --muted: #606162; --surface: #e9ecef; --border: #d9dadb; --primary: #00b06f; --blue: #0074e4; --danger: #e2231a; }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #232527; --card: #2b2d2f; --text: #f7f7f8; }
+      :root { --bg: #232527; --card: #2b2d2f; --text: #f7f7f8; --muted: #bdbebe; --surface: #393b3d; --border: #46484a; }
     }
     body { font-family: sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
     .hidden { display: none !important; }
     .container { max-width: 800px; margin: 0 auto; }
     .card { background: var(--card); padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
     input, button { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+    input { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 4px; }
     button { background: var(--primary); color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     .avatar-preview { width: 60px; height: 60px; border-radius: 50%; background: #ccc; margin: 10px auto; display: flex; align-items: center; justify-content: center; font-size: 24px; }
     .color-picker { display: flex; gap: 10px; justify-content: center; margin-bottom: 10px; }
     .color-btn { width: 30px; height: 30px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
@@ -22,7 +24,39 @@
     .click-btn { width: 150px; height: 150px; border-radius: 50%; background: #ffb703; font-size: 24px; color: #000; border: 5px solid #c98a00; cursor: pointer; margin: 20px auto; }
     .click-btn:active { transform: scale(0.95); }
     .leaderboard { list-style: none; padding: 0; }
-    .leaderboard li { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #ddd; }
+    .leaderboard li { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid var(--border); }
+
+    /* 네트워크 오목 */
+    .omok-card { text-align: center; }
+    .omok-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .omok-tabs button { flex: 1; background: var(--surface); color: var(--text); border: 1px solid var(--border); margin: 0; }
+    .omok-tabs button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .omok-row { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+    .omok-row input { flex: 1; min-width: 140px; margin: 0; text-transform: uppercase; letter-spacing: 2px; font-weight: bold; text-align: center; }
+    .omok-row button { width: auto; flex: 0 0 auto; padding: 10px 14px; margin: 0; }
+    .omok-btn-blue { background: var(--blue); }
+    .omok-btn-sub { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .omok-btn-red { background: var(--danger); }
+    .omok-code-box { display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; margin: 10px 0; flex-wrap: wrap; }
+    .omok-code-text { font-size: 1.35rem; font-weight: 900; letter-spacing: 3px; font-family: monospace; }
+    .omok-note { font-size: 0.78rem; color: var(--muted); margin: 6px 0 10px; line-height: 1.4; }
+    .omok-players { display: flex; gap: 10px; justify-content: space-between; margin: 12px 0; }
+    .omok-player { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: var(--surface); border: 2px solid transparent; border-radius: 8px; padding: 8px 10px; text-align: left; }
+    .omok-player.active-turn { border-color: var(--primary); }
+    .omok-p-avatar { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); }
+    .omok-p-info { min-width: 0; flex: 1; }
+    .omok-p-name { font-weight: bold; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .omok-p-stone { font-size: 0.76rem; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+    .omok-stone-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1px solid #555; }
+    .omok-stone-dot.black { background: #191b1d; }
+    .omok-stone-dot.white { background: #f8f9fa; }
+    .omok-status { font-weight: bold; font-size: 0.92rem; padding: 8px 12px; border-radius: 6px; background: var(--surface); margin: 10px 0; min-height: 1.4em; }
+    .omok-react-toast { font-size: 0.84rem; min-height: 1.4em; color: var(--blue); font-weight: bold; margin-bottom: 6px; }
+    .omok-board-wrap { max-width: 450px; width: 100%; margin: 10px auto; }
+    #omok-canvas { width: 100%; height: auto; aspect-ratio: 1 / 1; display: block; border-radius: 8px; box-shadow: 0 3px 10px rgba(0,0,0,0.25); touch-action: manipulation; cursor: pointer; }
+    .omok-reacts { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+    .omok-react-btn { width: auto; padding: 6px 10px; margin: 0; font-size: 0.8rem; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 999px; }
+    .omok-react-btn:hover:not(:disabled) { background: var(--border); }
   </style>
 </head>
 <body>
@@ -60,6 +94,67 @@
         <h3>💰 황금 코인 클리커</h3>
         <p>코인을 클릭해 점수를 올리세요!</p>
         <button class="click-btn" onclick="clickCoin()">CLICK!</button>
+      </div>
+
+      <!-- 미니게임: 2인 네트워크 오목 -->
+      <div class="card omok-card">
+        <h3>⚫⚪ 2인 네트워크 오목</h3>
+        <p class="omok-note">자유룰 (가로·세로·대각선 5목 이상 승리) · 아는 친구와만 방 코드를 공유하고 닉네임에 개인정보를 넣지 마세요.</p>
+
+        <div class="omok-tabs">
+          <button type="button" id="omok-tab-online" class="active" onclick="omokSetMode('online')">온라인 대전 (방 코드)</button>
+          <button type="button" id="omok-tab-local" onclick="omokSetMode('local')">한 화면 2인 대전</button>
+        </div>
+
+        <div id="omok-online-panel">
+          <div class="omok-row">
+            <button type="button" id="omok-create-btn" onclick="omokCreateRoom()">방 만들기</button>
+            <input type="text" id="omok-room-input" placeholder="방 코드 6자리" maxlength="6" autocomplete="off" />
+            <button type="button" id="omok-join-btn" class="omok-btn-blue" onclick="omokJoinRoom()">입장하기</button>
+            <button type="button" id="omok-leave-btn" class="omok-btn-red hidden" onclick="omokLeaveRoom()">연결 끊기</button>
+          </div>
+          <div id="omok-code-box" class="omok-code-box hidden">
+            <span>내 방 코드:</span>
+            <span id="omok-code-text" class="omok-code-text">------</span>
+            <button type="button" id="omok-copy-btn" class="omok-btn-sub" style="width:auto;margin:0;" onclick="omokCopyCode()">코드 복사</button>
+          </div>
+        </div>
+
+        <div class="omok-players">
+          <div class="omok-player" id="omok-p1-card">
+            <div class="omok-p-avatar" id="omok-p1-avatar"></div>
+            <div class="omok-p-info">
+              <div class="omok-p-name" id="omok-p1-name">나</div>
+              <div class="omok-p-stone"><span class="omok-stone-dot black" id="omok-p1-dot"></span><span id="omok-p1-label">흑돌</span></div>
+            </div>
+          </div>
+          <div class="omok-player" id="omok-p2-card">
+            <div class="omok-p-avatar" id="omok-p2-avatar"></div>
+            <div class="omok-p-info">
+              <div class="omok-p-name" id="omok-p2-name">대기 중</div>
+              <div class="omok-p-stone"><span class="omok-stone-dot white" id="omok-p2-dot"></span><span id="omok-p2-label">백돌</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="omok-status" class="omok-status">방 만들기 또는 방 코드 입장으로 대전을 시작하세요.</div>
+        <div id="omok-react-toast" class="omok-react-toast"></div>
+
+        <div class="omok-board-wrap">
+          <canvas id="omok-canvas" aria-label="오목판"></canvas>
+        </div>
+
+        <div class="omok-row">
+          <button type="button" id="omok-rematch-btn" class="omok-btn-blue hidden" onclick="omokRequestRematch()">재대결 요청</button>
+        </div>
+
+        <div id="omok-reacts" class="omok-reacts hidden">
+          <button type="button" class="omok-react-btn" onclick="omokSendReaction('hi')">안녕!</button>
+          <button type="button" class="omok-react-btn" onclick="omokSendReaction('nice')">좋은 수!</button>
+          <button type="button" class="omok-react-btn" onclick="omokSendReaction('wait')">잠깐만요</button>
+          <button type="button" class="omok-react-btn" onclick="omokSendReaction('fun')">재밌네요!</button>
+          <button type="button" class="omok-react-btn" onclick="omokSendReaction('again')">한 판 더!</button>
+        </div>
       </div>
 
       <!-- 랭킹 보드 (Mock 멀티플레이어) -->
@@ -143,6 +238,7 @@
 
     // 로그아웃
     function logout() {
+      omokDisconnect(false);
       localStorage.removeItem(STORAGE_SESSION_KEY);
       localStorage.removeItem(LEGACY_USER_KEY);
       user = { name: '', coins: 0, color: '#ccc' };
@@ -155,6 +251,7 @@
       user.color = color;
       saveUser();
       updateUI();
+      omokSyncProfile();
     }
 
     // 코인 클릭
@@ -177,7 +274,9 @@
     function showApp() {
       document.getElementById('auth-screen').classList.add('hidden');
       document.getElementById('app-screen').classList.remove('hidden');
+      omokInitCanvas();
       updateUI();
+      omokDrawBoard();
     }
 
     function updateUI() {
@@ -185,6 +284,7 @@
       document.getElementById('coin-count').innerText = user.coins;
       document.getElementById('avatar').style.background = user.color;
       updateLeaderboard();
+      omokRenderPlayers();
     }
 
     // 랭킹 보드 업데이트
@@ -205,6 +305,845 @@
         board.appendChild(li);
       });
     }
+
+    /* =================================================================
+       2인 네트워크 오목 (WebRTC P2P - PeerJS + 한 화면 2인 대전)
+       ================================================================= */
+    const OMOK_SIZE = 15;
+    const OMOK_CANVAS_SIZE = 450;
+    const OMOK_PAD = 24;
+    const OMOK_STEP = (OMOK_CANVAS_SIZE - OMOK_PAD * 2) / (OMOK_SIZE - 1);
+    const OMOK_PEER_PREFIX = 'zzapblox-omok-v1-';
+    const OMOK_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const OMOK_PEERJS_URLS = [
+      'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
+      'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
+    ];
+    const OMOK_ICE_SERVERS = [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ];
+    const OMOK_REACTIONS = {
+      hi: '안녕!',
+      nice: '좋은 수!',
+      wait: '잠깐만요',
+      fun: '재밌네요!',
+      again: '한 판 더!'
+    };
+
+    let omokPeerLoadPromise = null;
+    let omokCanvasReady = false;
+    let omokCtx = null;
+
+    const omokState = {
+      mode: 'online',
+      board: omokCreateEmptyBoard(),
+      turn: 1,
+      myStone: 1,
+      gameOver: false,
+      winner: null,
+      winLine: [],
+      lastMove: null,
+      hoverCell: null,
+      moveCount: 0,
+      rewarded: false,
+      peer: null,
+      conn: null,
+      connected: false,
+      role: null,
+      roomCode: '',
+      opp: { name: '대기 중', color: '#888888' },
+      rematchRequestedByMe: false,
+      rematchRequestedByOpp: false,
+      attemptId: 0,
+      connTimer: null,
+      reactTimer: null
+    };
+
+    function omokCreateEmptyBoard() {
+      return Array.from({ length: OMOK_SIZE }, () => Array(OMOK_SIZE).fill(0));
+    }
+
+    function omokSafeColor(c, fallback) {
+      return typeof c === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(c) ? c : fallback;
+    }
+
+    function omokSafeName(n, fallback) {
+      if (typeof n !== 'string') return fallback;
+      const t = n.trim().slice(0, 16);
+      return t || fallback;
+    }
+
+    function omokGenCode() {
+      let code = '';
+      for (let i = 0; i < 6; i++) {
+        code += OMOK_CODE_CHARS[Math.floor(Math.random() * OMOK_CODE_CHARS.length)];
+      }
+      return code;
+    }
+
+    function omokSetStatus(msg) {
+      const el = document.getElementById('omok-status');
+      if (el) el.textContent = msg;
+    }
+
+    function omokShowReact(text) {
+      const el = document.getElementById('omok-react-toast');
+      if (!el) return;
+      el.textContent = text;
+      clearTimeout(omokState.reactTimer);
+      omokState.reactTimer = setTimeout(() => { el.textContent = ''; }, 3000);
+    }
+
+    function omokLoadScript(url) {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        let done = false;
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true;
+          script.remove();
+          reject(new Error('timeout'));
+        }, 10000);
+        script.src = url;
+        script.async = true;
+        script.onload = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        script.onerror = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          script.remove();
+          reject(new Error('load error'));
+        };
+        document.head.appendChild(script);
+      });
+    }
+
+    function omokLoadPeerJS() {
+      if (typeof window.Peer === 'function') return Promise.resolve();
+      if (omokPeerLoadPromise) return omokPeerLoadPromise;
+      omokPeerLoadPromise = (async () => {
+        for (const url of OMOK_PEERJS_URLS) {
+          try {
+            await omokLoadScript(url);
+            if (typeof window.Peer === 'function') return;
+          } catch (e) {
+            // 다음 CDN으로 재시도
+          }
+        }
+        omokPeerLoadPromise = null;
+        throw new Error('PeerJS 로드 실패');
+      })();
+      return omokPeerLoadPromise;
+    }
+
+    function omokInitCanvas() {
+      const canvas = document.getElementById('omok-canvas');
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = OMOK_CANVAS_SIZE * dpr;
+      canvas.height = OMOK_CANVAS_SIZE * dpr;
+      omokCtx = canvas.getContext('2d');
+      if (omokCtx) omokCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (omokCanvasReady) return;
+      omokCanvasReady = true;
+
+      canvas.addEventListener('pointermove', (evt) => {
+        if (evt.pointerType === 'touch') return;
+        const cell = omokGetCellFromEvent(evt);
+        const prev = omokState.hoverCell;
+        if ((prev && cell && prev.row === cell.row && prev.col === cell.col) || (!prev && !cell)) return;
+        omokState.hoverCell = cell;
+        omokDrawBoard();
+      });
+      canvas.addEventListener('pointerleave', () => {
+        if (!omokState.hoverCell) return;
+        omokState.hoverCell = null;
+        omokDrawBoard();
+      });
+      canvas.addEventListener('click', (evt) => {
+        const cell = omokGetCellFromEvent(evt);
+        if (cell) omokHandleBoardClick(cell.row, cell.col);
+      });
+
+      const roomInput = document.getElementById('omok-room-input');
+      if (roomInput) {
+        roomInput.addEventListener('keydown', (evt) => {
+          if (evt.key === 'Enter') omokJoinRoom();
+        });
+      }
+    }
+
+    function omokGetCellFromEvent(evt) {
+      const canvas = document.getElementById('omok-canvas');
+      if (!canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+      const x = ((evt.clientX - rect.left) / rect.width) * OMOK_CANVAS_SIZE;
+      const y = ((evt.clientY - rect.top) / rect.height) * OMOK_CANVAS_SIZE;
+      const col = Math.round((x - OMOK_PAD) / OMOK_STEP);
+      const row = Math.round((y - OMOK_PAD) / OMOK_STEP);
+      if (row < 0 || row >= OMOK_SIZE || col < 0 || col >= OMOK_SIZE) return null;
+      const px = OMOK_PAD + col * OMOK_STEP;
+      const py = OMOK_PAD + row * OMOK_STEP;
+      if (Math.hypot(x - px, y - py) > OMOK_STEP * 0.48) return null;
+      return { row, col };
+    }
+
+    function omokCanMoveNow() {
+      if (omokState.gameOver) return false;
+      if (omokState.mode === 'local') return true;
+      return omokState.connected && omokState.turn === omokState.myStone;
+    }
+
+    function omokDrawBoard() {
+      if (!omokCtx) return;
+      const ctx = omokCtx;
+      const bgGrad = ctx.createLinearGradient(0, 0, OMOK_CANVAS_SIZE, OMOK_CANVAS_SIZE);
+      bgGrad.addColorStop(0, '#ebca8c');
+      bgGrad.addColorStop(1, '#cfa15e');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, OMOK_CANVAS_SIZE, OMOK_CANVAS_SIZE);
+
+      // 격자선
+      ctx.strokeStyle = '#5a3f1f';
+      ctx.lineWidth = 1.1;
+      for (let i = 0; i < OMOK_SIZE; i++) {
+        const pos = OMOK_PAD + i * OMOK_STEP;
+        ctx.beginPath();
+        ctx.moveTo(OMOK_PAD, pos);
+        ctx.lineTo(OMOK_CANVAS_SIZE - OMOK_PAD, pos);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(pos, OMOK_PAD);
+        ctx.lineTo(pos, OMOK_CANVAS_SIZE - OMOK_PAD);
+        ctx.stroke();
+      }
+
+      // 테두리 강조
+      ctx.strokeStyle = '#422c14';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(OMOK_PAD, OMOK_PAD, OMOK_CANVAS_SIZE - OMOK_PAD * 2, OMOK_CANVAS_SIZE - OMOK_PAD * 2);
+
+      // 화점
+      const stars = [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]];
+      ctx.fillStyle = '#422c14';
+      for (const [r, c] of stars) {
+        ctx.beginPath();
+        ctx.arc(OMOK_PAD + c * OMOK_STEP, OMOK_PAD + r * OMOK_STEP, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 호버 미리보기
+      if (omokState.hoverCell && omokCanMoveNow()) {
+        const { row, col } = omokState.hoverCell;
+        if (omokState.board[row][col] === 0) {
+          const px = OMOK_PAD + col * OMOK_STEP;
+          const py = OMOK_PAD + row * OMOK_STEP;
+          const previewStone = omokState.mode === 'local' ? omokState.turn : omokState.myStone;
+          ctx.save();
+          ctx.globalAlpha = 0.45;
+          ctx.fillStyle = previewStone === 1 ? '#191b1d' : '#f8f9fa';
+          ctx.beginPath();
+          ctx.arc(px, py, OMOK_STEP * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 돌 렌더링
+      const radius = OMOK_STEP * 0.43;
+      for (let r = 0; r < OMOK_SIZE; r++) {
+        for (let c = 0; c < OMOK_SIZE; c++) {
+          const stone = omokState.board[r][c];
+          if (!stone) continue;
+          const px = OMOK_PAD + c * OMOK_STEP;
+          const py = OMOK_PAD + r * OMOK_STEP;
+
+          ctx.save();
+          ctx.shadowColor = 'rgba(0,0,0,0.35)';
+          ctx.shadowBlur = 4;
+          ctx.shadowOffsetX = 1;
+          ctx.shadowOffsetY = 2;
+          const g = ctx.createRadialGradient(px - radius * 0.3, py - radius * 0.3, radius * 0.1, px, py, radius);
+          if (stone === 1) {
+            g.addColorStop(0, '#5a5f66');
+            g.addColorStop(1, '#121416');
+          } else {
+            g.addColorStop(0, '#ffffff');
+            g.addColorStop(1, '#cfd4da');
+          }
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(px, py, radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          if (stone === 2) {
+            ctx.strokeStyle = '#9aa0a6';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.arc(px, py, radius, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // 마지막 수 표시
+      if (omokState.lastMove) {
+        const { row, col } = omokState.lastMove;
+        const px = OMOK_PAD + col * OMOK_STEP;
+        const py = OMOK_PAD + row * OMOK_STEP;
+        ctx.fillStyle = '#e2231a';
+        ctx.beginPath();
+        ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 승리 라인 강조
+      if (omokState.winLine.length > 0) {
+        ctx.strokeStyle = '#ffb703';
+        ctx.lineWidth = 3;
+        for (const pt of omokState.winLine) {
+          const px = OMOK_PAD + pt.c * OMOK_STEP;
+          const py = OMOK_PAD + pt.r * OMOK_STEP;
+          ctx.beginPath();
+          ctx.arc(px, py, radius + 1.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+
+    function omokCheckWin(board, row, col, stone) {
+      const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+      for (const [dr, dc] of dirs) {
+        const line = [{ r: row, c: col }];
+        for (let step = 1; step < OMOK_SIZE; step++) {
+          const r = row + dr * step;
+          const c = col + dc * step;
+          if (r < 0 || r >= OMOK_SIZE || c < 0 || c >= OMOK_SIZE || board[r][c] !== stone) break;
+          line.push({ r, c });
+        }
+        for (let step = 1; step < OMOK_SIZE; step++) {
+          const r = row - dr * step;
+          const c = col - dc * step;
+          if (r < 0 || r >= OMOK_SIZE || c < 0 || c >= OMOK_SIZE || board[r][c] !== stone) break;
+          line.push({ r, c });
+        }
+        if (line.length >= 5) return line;
+      }
+      return null;
+    }
+
+    function omokResetBoard(myStone) {
+      omokState.board = omokCreateEmptyBoard();
+      omokState.turn = 1;
+      omokState.myStone = myStone;
+      omokState.gameOver = false;
+      omokState.winner = null;
+      omokState.winLine = [];
+      omokState.lastMove = null;
+      omokState.moveCount = 0;
+      omokState.rewarded = false;
+      omokState.rematchRequestedByMe = false;
+      omokState.rematchRequestedByOpp = false;
+      omokRenderPlayers();
+      omokUpdateControls();
+      omokDrawBoard();
+    }
+
+    function omokSetMode(mode) {
+      if (omokState.mode === mode) return;
+      omokDisconnect(false);
+      omokState.mode = mode;
+      document.getElementById('omok-tab-online').classList.toggle('active', mode === 'online');
+      document.getElementById('omok-tab-local').classList.toggle('active', mode === 'local');
+      document.getElementById('omok-online-panel').classList.toggle('hidden', mode !== 'online');
+      if (mode === 'local') {
+        omokResetBoard(1);
+        omokSetStatus('한 화면 2인 대전 시작! 흑돌 차례입니다.');
+      } else {
+        omokResetBoard(1);
+        omokSetStatus('방 만들기 또는 방 코드 입장으로 대전을 시작하세요.');
+      }
+      omokShowReact('');
+    }
+
+    function omokUpdateControls() {
+      const isOnline = omokState.mode === 'online';
+      const hasSession = Boolean(omokState.peer || omokState.conn || omokState.roomCode);
+      const createBtn = document.getElementById('omok-create-btn');
+      const joinBtn = document.getElementById('omok-join-btn');
+      const roomInput = document.getElementById('omok-room-input');
+      const leaveBtn = document.getElementById('omok-leave-btn');
+      const codeBox = document.getElementById('omok-code-box');
+      const codeText = document.getElementById('omok-code-text');
+      const rematchBtn = document.getElementById('omok-rematch-btn');
+      const reacts = document.getElementById('omok-reacts');
+
+      if (createBtn) createBtn.disabled = hasSession;
+      if (joinBtn) joinBtn.disabled = hasSession;
+      if (roomInput) roomInput.disabled = hasSession;
+      if (leaveBtn) leaveBtn.classList.toggle('hidden', !(isOnline && hasSession));
+      if (codeBox) codeBox.classList.toggle('hidden', !(isOnline && omokState.role === 'host' && omokState.roomCode));
+      if (codeText && omokState.roomCode) codeText.textContent = omokState.roomCode;
+      if (reacts) reacts.classList.toggle('hidden', !(isOnline && omokState.connected));
+
+      if (rematchBtn) {
+        const showRematch = omokState.gameOver && (!isOnline || omokState.connected);
+        rematchBtn.classList.toggle('hidden', !showRematch);
+        if (showRematch) {
+          if (!isOnline) {
+            rematchBtn.disabled = false;
+            rematchBtn.textContent = '다시 시작 (선공 교대)';
+          } else if (omokState.rematchRequestedByMe) {
+            rematchBtn.disabled = true;
+            rematchBtn.textContent = '상대 수락 대기 중...';
+          } else if (omokState.rematchRequestedByOpp) {
+            rematchBtn.disabled = false;
+            rematchBtn.textContent = '재대결 수락 (흑·백 교대)';
+          } else {
+            rematchBtn.disabled = false;
+            rematchBtn.textContent = '재대결 요청';
+          }
+        }
+      }
+    }
+
+    function omokRenderPlayers() {
+      const p1Card = document.getElementById('omok-p1-card');
+      const p2Card = document.getElementById('omok-p2-card');
+      if (!p1Card || !p2Card) return;
+
+      const isLocal = omokState.mode === 'local';
+      const p1Stone = omokState.myStone;
+      const p2Stone = p1Stone === 1 ? 2 : 1;
+
+      const myName = omokSafeName(user.name, '나');
+      const myColor = omokSafeColor(user.color, '#8ac926');
+      const oppName = isLocal ? '친구 (로컬)' : omokSafeName(omokState.opp.name, '대기 중');
+      const oppColor = isLocal ? '#1982c4' : omokSafeColor(omokState.opp.color, '#888888');
+
+      document.getElementById('omok-p1-avatar').style.background = myColor;
+      document.getElementById('omok-p2-avatar').style.background = oppColor;
+      document.getElementById('omok-p1-name').textContent = isLocal ? `${myName} (P1)` : `${myName} (나)`;
+      document.getElementById('omok-p2-name').textContent = oppName;
+
+      const p1Dot = document.getElementById('omok-p1-dot');
+      const p2Dot = document.getElementById('omok-p2-dot');
+      p1Dot.className = 'omok-stone-dot ' + (p1Stone === 1 ? 'black' : 'white');
+      p2Dot.className = 'omok-stone-dot ' + (p2Stone === 1 ? 'black' : 'white');
+      document.getElementById('omok-p1-label').textContent = p1Stone === 1 ? '흑돌 (선공)' : '백돌 (후공)';
+      document.getElementById('omok-p2-label').textContent = p2Stone === 1 ? '흑돌 (선공)' : '백돌 (후공)';
+
+      const active = !omokState.gameOver && (isLocal || omokState.connected);
+      p1Card.classList.toggle('active-turn', active && omokState.turn === p1Stone);
+      p2Card.classList.toggle('active-turn', active && omokState.turn === p2Stone);
+    }
+
+    function omokHandleBoardClick(row, col) {
+      if (!omokCanMoveNow()) return;
+      if (omokState.board[row][col] !== 0) return;
+      const stone = omokState.mode === 'local' ? omokState.turn : omokState.myStone;
+      const seq = omokState.moveCount + 1;
+      omokApplyMove(row, col, stone, seq);
+      if (omokState.mode === 'online') {
+        omokSend({ type: 'move', row, col, seq });
+      }
+    }
+
+    function omokApplyMove(row, col, stone, seq) {
+      omokState.board[row][col] = stone;
+      omokState.lastMove = { row, col };
+      omokState.moveCount = seq;
+
+      const winLine = omokCheckWin(omokState.board, row, col, stone);
+      if (winLine) {
+        omokState.gameOver = true;
+        omokState.winner = stone;
+        omokState.winLine = winLine;
+        omokAwardCoins(stone);
+        omokDrawBoard();
+        omokRenderPlayers();
+        omokUpdateControls();
+        return;
+      }
+
+      if (omokState.moveCount >= OMOK_SIZE * OMOK_SIZE) {
+        omokState.gameOver = true;
+        omokState.winner = 0;
+        omokAwardCoins(0);
+        omokDrawBoard();
+        omokRenderPlayers();
+        omokUpdateControls();
+        return;
+      }
+
+      omokState.turn = stone === 1 ? 2 : 1;
+      if (omokState.mode === 'local') {
+        const turnText = omokState.turn === 1 ? '흑돌' : '백돌';
+        omokSetStatus(`${turnText} 차례입니다.`);
+      } else if (omokState.turn === omokState.myStone) {
+        omokSetStatus(`내 차례입니다! (${omokState.myStone === 1 ? '흑돌' : '백돌'})`);
+      } else {
+        omokSetStatus(`상대(${omokState.opp.name})가 두는 중...`);
+      }
+      omokDrawBoard();
+      omokRenderPlayers();
+    }
+
+    function omokAwardCoins(winner) {
+      if (omokState.rewarded) return;
+      omokState.rewarded = true;
+      let bonus = 0;
+      let msg = '';
+      if (omokState.mode === 'local') {
+        bonus = 10;
+        const winLabel = winner === 0 ? '무승부!' : (winner === 1 ? '흑돌 승리!' : '백돌 승리!');
+        msg = `${winLabel} 참여 보상 +${bonus} 코인`;
+      } else if (winner === 0) {
+        bonus = 20;
+        msg = `무승부! 보상 +${bonus} 코인`;
+      } else if (winner === omokState.myStone) {
+        bonus = 50;
+        msg = `승리! 축하합니다 +${bonus} 코인`;
+      } else {
+        bonus = 10;
+        msg = `아쉽게 패배했습니다. 참여 보상 +${bonus} 코인`;
+      }
+      user.coins += bonus;
+      saveUser();
+      updateUI();
+      omokSetStatus(msg);
+    }
+
+    function omokSend(payload) {
+      if (omokState.conn && omokState.conn.open) {
+        try { omokState.conn.send(payload); } catch (e) {}
+      }
+    }
+
+    function omokSyncProfile() {
+      if (omokState.mode === 'online' && omokState.connected) {
+        omokSend({ type: 'hello', name: user.name, color: user.color });
+      }
+    }
+
+    function omokSendReaction(id) {
+      if (omokState.mode !== 'online' || !omokState.connected) return;
+      if (!Object.prototype.hasOwnProperty.call(OMOK_REACTIONS, id)) return;
+      omokSend({ type: 'react', id });
+      omokShowReact(`나: ${OMOK_REACTIONS[id]}`);
+    }
+
+    function omokRequestRematch() {
+      if (!omokState.gameOver) return;
+      if (omokState.mode === 'local') {
+        const nextStone = omokState.myStone === 1 ? 2 : 1;
+        omokResetBoard(nextStone);
+        omokSetStatus('새 대국 시작! 흑돌 차례입니다.');
+        return;
+      }
+      if (!omokState.connected) return;
+      if (omokState.rematchRequestedByOpp) {
+        omokSend({ type: 'rematch_accept' });
+        omokStartRematch();
+      } else if (!omokState.rematchRequestedByMe) {
+        omokState.rematchRequestedByMe = true;
+        omokSend({ type: 'rematch_request' });
+        omokSetStatus('상대방에게 재대결을 요청했습니다.');
+        omokUpdateControls();
+      }
+    }
+
+    function omokStartRematch() {
+      const nextMyStone = omokState.myStone === 1 ? 2 : 1;
+      omokResetBoard(nextMyStone);
+      omokSetStatus(nextMyStone === 1
+        ? '재대결 시작! 내가 흑돌(선공)입니다.'
+        : '재대결 시작! 상대가 흑돌(선공)입니다.');
+    }
+
+    function omokCopyCode() {
+      const code = omokState.roomCode;
+      if (!code) return;
+      const btn = document.getElementById('omok-copy-btn');
+      const done = () => {
+        if (!btn) return;
+        btn.textContent = '복사됨!';
+        setTimeout(() => { btn.textContent = '코드 복사'; }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done).catch(() => omokFallbackCopy(code, done));
+      } else {
+        omokFallbackCopy(code, done);
+      }
+    }
+
+    function omokFallbackCopy(text, cb) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      cb();
+    }
+
+    function omokBindConn(conn, isHost, myAttempt) {
+      omokState.conn = conn;
+      conn.on('open', () => {
+        if (omokState.attemptId !== myAttempt) { try { conn.close(); } catch (e) {} return; }
+        clearTimeout(omokState.connTimer);
+        omokState.connected = true;
+        omokSend({ type: 'hello', name: user.name, color: user.color });
+        omokResetBoard(isHost ? 1 : 2);
+        omokSetStatus(isHost
+          ? '친구가 입장했습니다! 내 차례(흑돌)입니다.'
+          : '연결 완료! 상대(흑돌)의 첫 수를 기다리는 중...');
+      });
+      conn.on('data', (data) => {
+        if (omokState.attemptId !== myAttempt) return;
+        omokHandleNetData(data);
+      });
+      conn.on('close', () => {
+        if (omokState.attemptId !== myAttempt) return;
+        const wasConnected = omokState.connected;
+        omokDisconnect(true);
+        omokSetStatus(wasConnected
+          ? '상대방과 연결이 끊어졌습니다.'
+          : '연결이 종료되었습니다. 방 코드를 확인해 주세요.');
+      });
+      conn.on('error', () => {
+        if (omokState.attemptId !== myAttempt) return;
+        omokDisconnect(true);
+        omokSetStatus('연결 중 오류가 발생했습니다. 다시 시도해 주세요.');
+      });
+    }
+
+    function omokHandleNetData(data) {
+      if (!data || typeof data !== 'object') return;
+      switch (data.type) {
+        case 'hello': {
+          omokState.opp = {
+            name: omokSafeName(data.name, '친구'),
+            color: omokSafeColor(data.color, '#1982c4')
+          };
+          omokRenderPlayers();
+          break;
+        }
+        case 'move': {
+          if (!omokState.connected || omokState.gameOver) return;
+          const { row, col, seq } = data;
+          if (!Number.isInteger(row) || !Number.isInteger(col) || !Number.isInteger(seq)) return;
+          if (row < 0 || row >= OMOK_SIZE || col < 0 || col >= OMOK_SIZE) return;
+          const oppStone = omokState.myStone === 1 ? 2 : 1;
+          if (omokState.turn !== oppStone) return;
+          if (seq !== omokState.moveCount + 1) return;
+          if (omokState.board[row][col] !== 0) return;
+          omokApplyMove(row, col, oppStone, seq);
+          break;
+        }
+        case 'rematch_request': {
+          if (!omokState.gameOver) return;
+          if (omokState.rematchRequestedByMe) {
+            omokSend({ type: 'rematch_accept' });
+            omokStartRematch();
+          } else {
+            omokState.rematchRequestedByOpp = true;
+            omokSetStatus('상대방이 재대결을 요청했습니다! [재대결 수락]을 눌러주세요.');
+            omokUpdateControls();
+          }
+          break;
+        }
+        case 'rematch_accept': {
+          if (!omokState.gameOver) return;
+          omokStartRematch();
+          break;
+        }
+        case 'react': {
+          if (typeof data.id === 'string' && Object.prototype.hasOwnProperty.call(OMOK_REACTIONS, data.id)) {
+            omokShowReact(`${omokState.opp.name}: ${OMOK_REACTIONS[data.id]}`);
+          }
+          break;
+        }
+        case 'full': {
+          omokDisconnect(false);
+          omokSetStatus('이미 2명이 대전 중인 방입니다.');
+          break;
+        }
+        case 'leave': {
+          omokDisconnect(true);
+          omokSetStatus('상대방이 방을 나갔습니다.');
+          break;
+        }
+      }
+    }
+
+    async function omokCreateRoom(retryCount = 0, existingAttempt = null) {
+      let myAttempt = existingAttempt;
+      if (retryCount === 0) {
+        omokDisconnect(false);
+        myAttempt = ++omokState.attemptId;
+        omokSetStatus('네트워크 모듈 불러오는 중...');
+        try {
+          await omokLoadPeerJS();
+        } catch (e) {
+          if (omokState.attemptId !== myAttempt) return;
+          omokSetStatus('네트워크 연결 모듈을 불러오지 못했습니다. [한 화면 2인 대전]을 이용해 주세요.');
+          return;
+        }
+        if (omokState.attemptId !== myAttempt) return;
+      }
+
+      const code = omokGenCode();
+      let peer;
+      try {
+        peer = new Peer(OMOK_PEER_PREFIX + code, { config: { iceServers: OMOK_ICE_SERVERS } });
+      } catch (e) {
+        omokSetStatus('WebRTC 연결을 시작할 수 없습니다.');
+        return;
+      }
+      omokState.peer = peer;
+      omokState.role = 'host';
+      omokState.roomCode = code;
+      omokState.myStone = 1;
+      omokUpdateControls();
+      omokSetStatus('방 생성 중...');
+
+      peer.on('open', () => {
+        if (omokState.attemptId !== myAttempt) { try { peer.destroy(); } catch (e) {} return; }
+        omokSetStatus('방 생성 완료! 친구에게 코드를 공유하고 입장을 기다리는 중...');
+        omokUpdateControls();
+      });
+      peer.on('connection', (conn) => {
+        if (omokState.attemptId !== myAttempt) { try { conn.close(); } catch (e) {} return; }
+        if (omokState.conn && omokState.conn.open) {
+          conn.on('open', () => {
+            try { conn.send({ type: 'full' }); conn.close(); } catch (e) {}
+          });
+          return;
+        }
+        omokBindConn(conn, true, myAttempt);
+      });
+      peer.on('error', (err) => {
+        if (omokState.attemptId !== myAttempt) return;
+        if (err && err.type === 'unavailable-id' && retryCount < 3) {
+          try { peer.destroy(); } catch (e) {}
+          omokState.peer = null;
+          omokCreateRoom(retryCount + 1, myAttempt);
+          return;
+        }
+        omokDisconnect(true);
+        omokSetStatus('방 생성에 실패했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.');
+      });
+    }
+
+    async function omokJoinRoom() {
+      const input = document.getElementById('omok-room-input');
+      const code = (input ? input.value : '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (code.length !== 6) {
+        omokSetStatus('6자리 방 코드를 정확히 입력해 주세요.');
+        return;
+      }
+      omokDisconnect(false);
+      const myAttempt = ++omokState.attemptId;
+      omokSetStatus('네트워크 모듈 불러오는 중...');
+      try {
+        await omokLoadPeerJS();
+      } catch (e) {
+        if (omokState.attemptId !== myAttempt) return;
+        omokSetStatus('네트워크 연결 모듈을 불러오지 못했습니다. [한 화면 2인 대전]을 이용해 주세요.');
+        return;
+      }
+      if (omokState.attemptId !== myAttempt) return;
+
+      let peer;
+      try {
+        peer = new Peer({ config: { iceServers: OMOK_ICE_SERVERS } });
+      } catch (e) {
+        omokSetStatus('WebRTC 연결을 시작할 수 없습니다.');
+        return;
+      }
+      omokState.peer = peer;
+      omokState.role = 'guest';
+      omokState.roomCode = code;
+      omokState.myStone = 2;
+      omokUpdateControls();
+      omokSetStatus(`방(${code})에 연결 중...`);
+
+      omokState.connTimer = setTimeout(() => {
+        if (omokState.attemptId !== myAttempt || omokState.connected) return;
+        omokDisconnect(true);
+        omokSetStatus('연결 시간이 초과되었습니다. 방 코드와 네트워크 환경을 확인해 주세요.');
+      }, 15000);
+
+      peer.on('open', () => {
+        if (omokState.attemptId !== myAttempt) { try { peer.destroy(); } catch (e) {} return; }
+        const conn = peer.connect(OMOK_PEER_PREFIX + code, { reliable: true });
+        omokBindConn(conn, false, myAttempt);
+      });
+      peer.on('error', (err) => {
+        if (omokState.attemptId !== myAttempt) return;
+        omokDisconnect(true);
+        if (err && err.type === 'peer-unavailable') {
+          omokSetStatus('해당 방 코드를 찾을 수 없습니다. 코드를 다시 확인해 주세요.');
+        } else {
+          omokSetStatus('연결에 실패했습니다. 네트워크 상태를 확인해 주세요.');
+        }
+      });
+    }
+
+    function omokLeaveRoom() {
+      omokDisconnect(false);
+      omokResetBoard(1);
+      omokSetStatus('방에서 나왔습니다. 새로 방을 만들거나 코드를 입력해 주세요.');
+    }
+
+    function omokDisconnect(keepBoard) {
+      omokState.attemptId += 1;
+      clearTimeout(omokState.connTimer);
+      omokState.connTimer = null;
+      if (omokState.conn) {
+        try {
+          if (omokState.conn.open) omokState.conn.send({ type: 'leave' });
+          omokState.conn.close();
+        } catch (e) {}
+        omokState.conn = null;
+      }
+      if (omokState.peer) {
+        try { omokState.peer.destroy(); } catch (e) {}
+        omokState.peer = null;
+      }
+      omokState.connected = false;
+      omokState.role = null;
+      omokState.roomCode = '';
+      omokState.opp = { name: '대기 중', color: '#888888' };
+      omokState.rematchRequestedByMe = false;
+      omokState.rematchRequestedByOpp = false;
+      if (!keepBoard) {
+        omokState.board = omokCreateEmptyBoard();
+        omokState.turn = 1;
+        omokState.gameOver = false;
+        omokState.winner = null;
+        omokState.winLine = [];
+        omokState.lastMove = null;
+        omokState.moveCount = 0;
+        omokState.rewarded = false;
+      }
+      omokRenderPlayers();
+      omokUpdateControls();
+      omokDrawBoard();
+    }
+
+    window.addEventListener('beforeunload', () => omokDisconnect(true));
 
     init();
   </script>
