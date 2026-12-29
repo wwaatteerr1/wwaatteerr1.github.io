@@ -1119,7 +1119,7 @@
       omokDisconnect(false);
       chessDisconnect(false);
       othelloDisconnect(false);
-      diamondDisconnect(false);
+      if (typeof diamondDisconnect === 'function') diamondDisconnect(false);
       localStorage.removeItem(STORAGE_SESSION_KEY);
       localStorage.removeItem(LEGACY_USER_KEY);
       user = { name: '', coins: 0, color: '#8ac926' };
@@ -1181,7 +1181,7 @@
       omokRenderPlayers();
       chessRenderPlayers();
       othelloRenderPlayers();
-      diamondRenderPlayers();
+      if (typeof diamondRenderPlayers === 'function') diamondRenderPlayers();
     }
 
     function updateLeaderboard() {
