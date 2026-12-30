@@ -358,6 +358,21 @@
                     <option value="3" selected>3인 대전</option>
                   </select>
                 </label>
+                <label class="diamond-count-select" for="diamond-ai-mode">
+                  <span>상대:</span>
+                  <select id="diamond-ai-mode" onchange="diamondChangeAiMode()">
+                    <option value="human" selected>사람 대전</option>
+                    <option value="ai">AI 대전</option>
+                  </select>
+                </label>
+                <label class="diamond-count-select" for="diamond-ai-diff">
+                  <span>난이도:</span>
+                  <select id="diamond-ai-diff" onchange="diamondChangeAiDifficulty()">
+                    <option value="easy">입문</option>
+                    <option value="normal" selected>보통</option>
+                    <option value="hard">어려움</option>
+                  </select>
+                </label>
                 <button type="button" class="omok-btn-blue" onclick="diamondRestartLocal()">새 게임 시작</button>
               </div>
             </div>

@@ -377,6 +377,127 @@ function diamondHandleCanvasClick(evt) {
   }
 }
 
+let diamondAiTimer = null;
+let diamondAiEnabled = false;
+let diamondAiDifficulty = 'normal';
+
+function diamondClearAiTimer() {
+  if (diamondAiTimer) {
+    clearTimeout(diamondAiTimer);
+    diamondAiTimer = null;
+  }
+}
+
+function diamondGetTargetCenter(playerIdx) {
+  const targets = {
+    0: { q: 0, r: DIAMOND_RADIUS },
+    1: { q: -DIAMOND_RADIUS, r: 0 },
+    2: { q: DIAMOND_RADIUS, r: -DIAMOND_RADIUS }
+  };
+  return targets[playerIdx] || { q: 0, r: 0 };
+}
+
+function diamondParseKey(key) {
+  const [q, r] = key.split(',').map(Number);
+  return { q, r };
+}
+
+function diamondHexDist(a, b) {
+  return (Math.abs(a.q - b.q) + Math.abs(a.q + a.r - b.q - b.r) + Math.abs(a.r - b.r)) / 2;
+}
+
+function diamondCollectJumpChains(startKey) {
+  const chains = [];
+  const visited = new Set([startKey]);
+  const dirs = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+  function dfs(curKey, depth) {
+    const cur = diamondParseKey(curKey);
+    let extended = false;
+    for (const [dq, dr] of dirs) {
+      const midKey = `${cur.q + dq},${cur.r + dr}`;
+      const landKey = `${cur.q + dq * 2},${cur.r + dr * 2}`;
+      if (!diamondState.pieces[midKey]) continue;
+      if (!Object.prototype.hasOwnProperty.call(diamondState.pieces, landKey)) continue;
+      if (diamondState.pieces[landKey] !== null) continue;
+      if (visited.has(landKey)) continue;
+      extended = true;
+      visited.add(landKey);
+      chains.push({ fromKey: startKey, toKey: landKey, hops: depth + 1 });
+      if (depth < 5) dfs(landKey, depth + 1);
+      visited.delete(landKey);
+    }
+    if (!extended && depth > 0) chains.push({ fromKey: startKey, toKey: curKey, hops: depth });
+  }
+  dfs(startKey, 0);
+  return chains;
+}
+
+function diamondPickAiMove() {
+  const turn = diamondState.turn;
+  const goal = diamondGetTargetCenter(turn);
+  const moves = [];
+  const chainsByFrom = new Map();
+  for (const [key, owner] of Object.entries(diamondState.pieces || {})) {
+    if (owner !== turn) continue;
+    const valid = diamondComputeValidMoves(key) || [];
+    for (const toKey of valid) moves.push({ fromKey: key, toKey });
+    if (diamondAiDifficulty === 'hard') {
+      chainsByFrom.set(key, diamondCollectJumpChains(key));
+    }
+  }
+  if (!moves.length) return null;
+  if (diamondAiDifficulty === 'easy') {
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+  const startZones = diamondGetStartZones(diamondState.playerCount || 2);
+  const homeZone = new Set(startZones[turn] || []);
+  let best = moves[0];
+  let bestScore = -Infinity;
+  for (const m of moves) {
+    const from = diamondParseKey(m.fromKey);
+    const to = diamondParseKey(m.toKey);
+    const gain = diamondHexDist(from, goal) - diamondHexDist(to, goal);
+    let score = gain * 10;
+    if (diamondAiDifficulty === 'hard') {
+      const chainMatch = (chainsByFrom.get(m.fromKey) || []).find(c => c.toKey === m.toKey);
+      const hops = chainMatch ? chainMatch.hops : (diamondHexDist(from, to) >= 2 ? 2 : 1);
+      const leftHome = homeZone.has(m.fromKey) && !homeZone.has(m.toKey) ? 6 : 0;
+      const goalZoneBonus = diamondGetZone(to.q, to.r) === turn ? 8 : 0;
+      score = gain * 12 + hops * 2.5 + leftHome + goalZoneBonus;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = m;
+    }
+  }
+  return best;
+}
+
+function diamondScheduleAiTurn() {
+  diamondClearAiTimer();
+  if (!diamondAiEnabled || diamondState.mode !== 'local' || diamondState.winner !== null) return;
+  if (diamondState.turn === 0) return;
+  diamondAiTimer = setTimeout(() => {
+    diamondAiTimer = null;
+    if (!diamondAiEnabled || diamondState.mode !== 'local' || diamondState.winner !== null) return;
+    const move = diamondPickAiMove();
+    if (move) diamondApplyMove(move.fromKey, move.toKey, false);
+  }, 380);
+}
+
+function diamondChangeAiMode() {
+  const el = document.getElementById('diamond-ai-mode');
+  diamondAiEnabled = el ? el.value === 'ai' : false;
+  diamondClearAiTimer();
+  diamondRenderPlayers();
+  diamondUpdateTurnStatus();
+}
+
+function diamondChangeAiDifficulty() {
+  const el = document.getElementById('diamond-ai-diff');
+  if (el) diamondAiDifficulty = el.value;
+}
+
 function diamondUpdateTurnStatus() {
   if (diamondState.winner >= 0) return;
   const label = diamondState.mode === 'online'
@@ -603,6 +724,7 @@ function diamondLeaveRoom() {
 }
 
 function diamondDisconnect(updateMsg = true) {
+  diamondClearAiTimer();
   if (diamondState.channel) {
     try { diamondState.channel.close(); } catch (e) {}
     diamondState.channel = null;
