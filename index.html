@@ -471,5 +471,23 @@
   <script src="js/games/chess.js?v=20261230-1"></script>
   <script src="js/games/othello.js?v=20261230-1"></script>
   <script src="js/games/diamond.js?v=20261230-1"></script>
+<footer id="build-meta" style="font-size:12px;opacity:0.7;text-align:center;padding:8px 0;"></footer>
+<script>
+(async () => {
+  const el = document.getElementById('build-meta');
+  if (!el) return;
+  try {
+    const res = await fetch(`./build-meta.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (res.ok) {
+      const m = await res.json();
+      const sha = (m.shortSha || m.sha || '').slice(0, 7);
+      const dt = m.builtAt ? new Date(m.builtAt).toLocaleString('ko-KR') : '';
+      el.textContent = `배포 커밋: ${sha} · ${dt}`;
+      return;
+    }
+  } catch (_) {}
+  el.textContent = `문서 수정시각: ${document.lastModified}`;
+})();
+</script>
 </body>
 </html>
