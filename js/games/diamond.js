@@ -246,7 +246,7 @@ function diamondDrawBoard() {
 
     const pIdx = diamondState.pieces[key];
     if (pIdx !== undefined) {
-      ctx.beginPath();
+    ctx.beginPath();
       ctx.arc(x, y, 8.4, 0, Math.PI * 2);
       ctx.fillStyle = DIAMOND_COLORS[pIdx] || '#333';
       ctx.fill();
