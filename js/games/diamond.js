@@ -145,6 +145,7 @@ function diamondInitCanvas() {
   }
   diamondRenderPlayers();
   diamondDrawBoard();
+  diamondScheduleAiTurn();
 }
 
 function diamondAxialToPixel(q, r) {
@@ -484,6 +485,7 @@ function diamondScheduleAiTurn() {
     const move = diamondPickAiMove();
     if (move) {
       diamondApplyMove(move.fromKey, move.toKey, false);
+      if (typeof diamondRenderPlayers === 'function') diamondRenderPlayers();
       diamondUpdateTurnStatus();
     }
   }, 380);
@@ -500,6 +502,42 @@ function diamondChangeAiMode() {
 function diamondChangeAiDifficulty() {
   const el = document.getElementById('diamond-ai-diff');
   if (el) diamondAiDifficulty = el.value;
+}
+
+function diamondGetGoalZones(count) {
+  const starts = diamondGetStartZones(count);
+  if (count === 2) {
+    return { 0: starts[1] || [], 1: starts[0] || [] };
+  }
+  return {
+    0: starts[1] || [],
+    1: starts[2] || [],
+    2: starts[0] || []
+  };
+}
+
+function diamondDrawGoalOverlays(ctx) {
+  const count = diamondState.playerCount || 2;
+  const goals = diamondGetGoalZones(count);
+  ctx.save();
+  for (const [pIdxStr, keys] of Object.entries(goals)) {
+    const pIdx = Number(pIdxStr);
+    if (diamondAiEnabled && diamondState.mode === 'local' && pIdx === 0) {
+      // 인간(0번) 목표 강조
+    }
+    const color = DIAMOND_COLORS[pIdx] || '#666';
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = diamondState.turn === pIdx ? 0.55 : 0.25;
+    ctx.lineWidth = 2;
+    for (const key of keys) {
+      const [q, r] = key.split(',').map(Number);
+      const { x, y } = diamondAxialToPixel(q, r);
+      ctx.beginPath();
+      ctx.arc(x, y, 11, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 function diamondUpdateTurnStatus() {
