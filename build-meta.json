@@ -1,6 +1,6 @@
 {
-  "sha": "122007238ba3b5e941b0b115da73b4eafe5288fe",
-  "shortSha": "1220072",
-  "builtAt": "2026-12-30T14:20:00Z",
-  "note": "feat: 페이지 하단에 배포 커밋 및 빌드 시각 표시 추가"
+  "sha": "2492576e11fa8ffc809a547c59e91bf7db3276f4",
+  "shortSha": "2492576",
+  "builtAt": "2026-12-30T14:23:00Z",
+  "note": "fix: diamondPickAiMove homeZone iterable 방어 처리"
 }

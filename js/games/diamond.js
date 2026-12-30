@@ -451,7 +451,9 @@ function diamondPickAiMove() {
     return moves[Math.floor(Math.random() * moves.length)];
   }
   const startZones = diamondGetStartZones(diamondState.playerCount || 2);
-  const homeZone = new Set(startZones[turn] || []);
+  const rawHome = Array.isArray(startZones) ? startZones[turn] : startZones?.[turn];
+  const homeList = Array.isArray(rawHome) ? rawHome : (rawHome instanceof Set ? Array.from(rawHome) : (rawHome && typeof rawHome === 'object' ? Object.values(rawHome).flat() : []));
+  const homeZone = new Set(homeList);
   let best = moves[0];
   let bestScore = -Infinity;
   for (const m of moves) {
