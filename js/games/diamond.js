@@ -497,6 +497,7 @@ function diamondChangeAiMode() {
   diamondClearAiTimer();
   diamondRenderPlayers();
   diamondUpdateTurnStatus();
+  diamondScheduleAiTurn();
 }
 
 function diamondChangeAiDifficulty() {
