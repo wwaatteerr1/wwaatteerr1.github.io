@@ -410,88 +410,172 @@ function diamondHexDist(a, b) {
   return (Math.abs(a.q - b.q) + Math.abs(a.q + a.r - b.q - b.r) + Math.abs(a.r - b.r)) / 2;
 }
 
-function diamondCollectJumpChains(startKey) {
-  const chains = [];
+function diamondComputeValidMovesOnBoard(pieces, startKey) {
+  const dirs = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+  const start = diamondParseKey(startKey);
+  const valid = new Set();
+  for (const [dq, dr] of dirs) {
+    const nk = `${start.q + dq},${start.r + dr}`;
+    if (Object.prototype.hasOwnProperty.call(pieces, nk) && pieces[nk] === null) {
+      valid.add(nk);
+    }
+  }
+  const visited = new Set([startKey]);
+  const queue = [startKey];
+  while (queue.length) {
+    const curKey = queue.shift();
+    const cur = diamondParseKey(curKey);
+    for (const [dq, dr] of dirs) {
+      const midKey = `${cur.q + dq},${cur.r + dr}`;
+      const landKey = `${cur.q + dq * 2},${cur.r + dr * 2}`;
+      if (pieces[midKey] === undefined || pieces[midKey] === null) continue;
+      if (!Object.prototype.hasOwnProperty.call(pieces, landKey)) continue;
+      if (pieces[landKey] !== null) continue;
+      if (visited.has(landKey)) continue;
+      visited.add(landKey);
+      valid.add(landKey);
+      queue.push(landKey);
+    }
+  }
+  return Array.from(valid);
+}
+
+function diamondCollectJumpChains(startKey, boardPieces, maxDepth = 7) {
+  const pieces = boardPieces || diamondState.pieces;
+  const bestHops = new Map();
   const visited = new Set([startKey]);
   const dirs = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
   function dfs(curKey, depth) {
     const cur = diamondParseKey(curKey);
-    let extended = false;
     for (const [dq, dr] of dirs) {
       const midKey = `${cur.q + dq},${cur.r + dr}`;
       const landKey = `${cur.q + dq * 2},${cur.r + dr * 2}`;
-      if (!diamondState.pieces[midKey]) continue;
-      if (!Object.prototype.hasOwnProperty.call(diamondState.pieces, landKey)) continue;
-      if (diamondState.pieces[landKey] !== null) continue;
+      if (pieces[midKey] === undefined || pieces[midKey] === null) continue;
+      if (!Object.prototype.hasOwnProperty.call(pieces, landKey)) continue;
+      if (pieces[landKey] !== null) continue;
       if (visited.has(landKey)) continue;
-      extended = true;
-      visited.add(landKey);
-      chains.push({ fromKey: startKey, toKey: landKey, hops: depth + 1 });
-      if (depth < 5) dfs(landKey, depth + 1);
-      visited.delete(landKey);
+      const nextDepth = depth + 1;
+      if ((bestHops.get(landKey) || 0) < nextDepth) bestHops.set(landKey, nextDepth);
+      if (nextDepth < maxDepth) {
+        visited.add(landKey);
+        dfs(landKey, nextDepth);
+        visited.delete(landKey);
+      }
     }
-    if (!extended && depth > 0) chains.push({ fromKey: startKey, toKey: curKey, hops: depth });
   }
   dfs(startKey, 0);
-  return chains;
+  return Array.from(bestHops.entries()).map(([toKey, hops]) => ({ fromKey: startKey, toKey, hops }));
 }
 
 function diamondPickAiMove() {
   const turn = diamondState.turn;
+  const pieces = diamondState.pieces || {};
+  const playerCount = diamondState.playerCount || 2;
   const goal = diamondGetTargetCenter(turn);
+  const isHard = diamondAiDifficulty === 'hard';
   const moves = [];
   const chainsByFrom = new Map();
-  for (const [key, owner] of Object.entries(diamondState.pieces || {})) {
+  let maxDist = 0;
+  for (const [key, owner] of Object.entries(pieces)) {
     if (owner !== turn) continue;
+    const d = diamondHexDist(diamondParseKey(key), goal);
+    if (d > maxDist) maxDist = d;
     const valid = diamondComputeValidMoves(key) || [];
     for (const toKey of valid) moves.push({ fromKey: key, toKey });
-    if (diamondAiDifficulty === 'hard') {
-      chainsByFrom.set(key, diamondCollectJumpChains(key));
+    if (isHard) {
+      chainsByFrom.set(key, diamondCollectJumpChains(key, pieces, 7));
     }
   }
   if (!moves.length) return null;
   if (diamondAiDifficulty === 'easy') {
     return moves[Math.floor(Math.random() * moves.length)];
   }
-  const startZones = diamondGetStartZones(diamondState.playerCount || 2);
+
+  const startZones = diamondGetStartZones(playerCount);
   const rawHome = Array.isArray(startZones) ? startZones[turn] : startZones?.[turn];
   const homeList = Array.isArray(rawHome) ? rawHome : (rawHome instanceof Set ? Array.from(rawHome) : (rawHome && typeof rawHome === 'object' ? Object.values(rawHome).flat() : []));
   const homeZone = new Set(homeList);
-  let best = moves[0];
-  let bestScore = -Infinity;
+
+  const scored = [];
   for (const m of moves) {
     const from = diamondParseKey(m.fromKey);
     const to = diamondParseKey(m.toKey);
-    const gain = diamondHexDist(from, goal) - diamondHexDist(to, goal);
-    let score = gain * 10;
-    if (diamondAiDifficulty === 'hard') {
-      const chains = chainsByFrom.get(m.fromKey) || [];
-      const chainMatch = chains.find(c => c.toKey === m.toKey);
-      const maxChainHops = chains.reduce((acc, c) => Math.max(acc, c.hops || 0), 0);
-      const hops = chainMatch ? chainMatch.hops : (diamondHexDist(from, to) >= 2 ? 2 : 1);
-      const chainBonus = hops * 6 + (chainMatch && hops === maxChainHops && hops >= 2 ? 5 : 0);
-      const leftHome = homeZone.has(m.fromKey) && !homeZone.has(m.toKey) ? 10 : 0;
-      const inGoalZone = diamondGetZone(to.q, to.r) === turn;
-      const goalZoneBonus = inGoalZone ? 14 : 0;
-      const goalDepthBonus = inGoalZone ? Math.max(0, 12 - diamondHexDist(to, goal)) * 1.5 : 0;
-      const oppPressure = diamondEstimateOpponentPressure(turn, m);
-      const jitter = ((m.fromKey.charCodeAt(0) * 13 + m.toKey.charCodeAt(0) * 7) % 5) * 0.15;
-      score = gain * 15 + chainBonus + leftHome + goalZoneBonus + goalDepthBonus - oppPressure + jitter;
+    const fromDist = diamondHexDist(from, goal);
+    const toDist = diamondHexDist(to, goal);
+    const gain = fromDist - toDist;
+    const fromInGoal = diamondGetZone(from.q, from.r) === turn;
+    const toInGoal = diamondGetZone(to.q, to.r) === turn;
+    const leftHome = homeZone.has(m.fromKey) && !homeZone.has(m.toKey) ? 1 : 0;
+    const leaveGoalPenalty = (fromInGoal && !toInGoal) ? 30 : 0;
+    const goalEnterBonus = (!fromInGoal && toInGoal) ? 20 : 0;
+    const goalDepthBonus = toInGoal ? Math.max(0, 12 - toDist) * 2.0 : 0;
+    const stragglerBonus = (fromDist >= maxDist - 1 && gain > 0) ? 5 : 0;
+    const sideDist = Math.abs(to.q - goal.q) + Math.abs(to.r - goal.r) - toDist;
+    const centerAlignBonus = -sideDist * 0.6;
+
+    if (!isHard) {
+      // 보통: 거리 이득 + 출발 탈출 + 목표 진입/깊이 + 낙오말 보조 + 점프 보너스
+      const jumpBonus = diamondHexDist(from, to) >= 2 ? 4 : 0;
+      const normalScore = gain * 14 + jumpBonus + leftHome * 10 + goalEnterBonus + goalDepthBonus * 0.6 + stragglerBonus - leaveGoalPenalty;
+      scored.push({ m, score: normalScore });
+      continue;
     }
-    if (score > bestScore) {
-      bestScore = score;
+
+    const chains = chainsByFrom.get(m.fromKey) || [];
+    const chainMatch = chains.find(c => c.toKey === m.toKey);
+    const hops = chainMatch ? chainMatch.hops : (diamondHexDist(from, to) >= 2 ? 2 : 1);
+    const chainBonus = hops * 5.5 + (hops >= 3 ? (hops - 2) * 4 : 0);
+    const jitter = ((m.fromKey.charCodeAt(0) * 13 + m.toKey.charCodeAt(0) * 7) % 5) * 0.05;
+    const staticScore = gain * 20 + chainBonus + leftHome * 14 + goalEnterBonus * 1.3 + goalDepthBonus + stragglerBonus * 1.8 + centerAlignBonus - leaveGoalPenalty + jitter;
+    scored.push({ m, score: staticScore });
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  if (!isHard) {
+    return scored[0].m;
+  }
+
+  // 어려움: 상위 10개 후보에 대해 실제 가상 보드 기반 2-ply(상대 압박 + 내 다음 최선 점프) 탐색
+  const beam = scored.slice(0, Math.min(10, scored.length));
+  let best = beam[0].m;
+  let bestNet = -Infinity;
+  for (const item of beam) {
+    const m = item.m;
+    const simPieces = { ...pieces };
+    simPieces[m.fromKey] = null;
+    simPieces[m.toKey] = turn;
+
+    // 내 다음 수 중 최대 전진 가능치(점프 사다리 효과)
+    let myNextBest = -Infinity;
+    for (const [k, owner] of Object.entries(simPieces)) {
+      if (owner !== turn) continue;
+      const f = diamondParseKey(k);
+      const fDist = diamondHexDist(f, goal);
+      const nextValid = diamondComputeValidMovesOnBoard(simPieces, k);
+      for (const nk of nextValid) {
+        const t = diamondParseKey(nk);
+        const g = fDist - diamondHexDist(t, goal);
+        if (g > myNextBest) myNextBest = g;
+      }
+    }
+    if (myNextBest === -Infinity) myNextBest = 0;
+
+    const oppPressure = diamondEstimateOpponentPressure(turn, m, simPieces);
+    const netScore = item.score + myNextBest * 7.5 - oppPressure;
+    if (netScore > bestNet) {
+      bestNet = netScore;
       best = m;
     }
   }
   return best;
 }
 
-function diamondEstimateOpponentPressure(aiTurn, candidateMove) {
-  const pieces = diamondState?.pieces || {};
+function diamondEstimateOpponentPressure(aiTurn, candidateMove, boardPieces) {
+  const basePieces = boardPieces || diamondState?.pieces || {};
   const playerCount = diamondState?.playerCount || 2;
-  const simPieces = { ...pieces };
-  if (simPieces[candidateMove.fromKey] === aiTurn) {
-    delete simPieces[candidateMove.fromKey];
+  const simPieces = boardPieces ? basePieces : { ...basePieces };
+  if (!boardPieces && simPieces[candidateMove.fromKey] === aiTurn) {
+    simPieces[candidateMove.fromKey] = null;
     simPieces[candidateMove.toKey] = aiTurn;
   }
   let maxOppGain = 0;
@@ -501,7 +585,7 @@ function diamondEstimateOpponentPressure(aiTurn, candidateMove) {
     for (const [k, owner] of Object.entries(simPieces)) {
       if (owner !== p) continue;
       const from = diamondParseKey(k);
-      const valid = diamondComputeValidMoves(k) || [];
+      const valid = diamondComputeValidMovesOnBoard(simPieces, k);
       for (const toKey of valid) {
         const to = diamondParseKey(toKey);
         const g = diamondHexDist(from, oppGoal) - diamondHexDist(to, oppGoal);
@@ -509,7 +593,7 @@ function diamondEstimateOpponentPressure(aiTurn, candidateMove) {
       }
     }
   }
-  return maxOppGain * 4.5;
+  return maxOppGain * 5.0;
 }
 
 function diamondScheduleAiTurn() {
