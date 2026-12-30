@@ -489,8 +489,14 @@ function diamondScheduleAiTurn() {
       const finished = winner !== null && winner !== undefined && winner !== -1;
       if (!diamondAiEnabled || mode !== 'local' || finished || diamondState?.turn === 0) return;
       const move = diamondPickAiMove();
-      if (!move || !move.fromKey || !move.toKey) return;
-      diamondApplyMove(move.fromKey, move.toKey, false);
+      const fromKey = move?.fromKey ?? move?.from;
+      const toKey = move?.toKey ?? move?.to;
+      if (!fromKey || !toKey) {
+        console.warn('[diamond-ai] invalid move:', move);
+        return;
+      }
+      diamondApplyMove(fromKey, toKey, false);
+      if (typeof diamondDrawBoard === 'function') diamondDrawBoard();
       if (typeof diamondRenderPlayers === 'function') diamondRenderPlayers();
       diamondUpdateTurnStatus();
     } catch (err) {
