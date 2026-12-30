@@ -475,13 +475,17 @@ function diamondPickAiMove() {
 
 function diamondScheduleAiTurn() {
   diamondClearAiTimer();
-  if (!diamondAiEnabled || diamondState.mode !== 'local' || diamondState.winner !== null) return;
+  const mode = diamondState?.mode ?? 'local';
+  if (!diamondAiEnabled || mode !== 'local' || diamondState?.winner != null) return;
   if (diamondState.turn === 0) return;
   diamondAiTimer = setTimeout(() => {
     diamondAiTimer = null;
-    if (!diamondAiEnabled || diamondState.mode !== 'local' || diamondState.winner !== null) return;
+    if (!diamondAiEnabled || (diamondState?.mode ?? 'local') !== 'local' || diamondState?.winner != null) return;
     const move = diamondPickAiMove();
-    if (move) diamondApplyMove(move.fromKey, move.toKey, false);
+    if (move) {
+      diamondApplyMove(move.fromKey, move.toKey, false);
+      diamondUpdateTurnStatus();
+    }
   }, 380);
 }
 
