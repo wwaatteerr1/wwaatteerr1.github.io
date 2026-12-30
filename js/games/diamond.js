@@ -496,8 +496,8 @@ function diamondScheduleAiTurn() {
         return;
       }
       console.log('[diamond-ai] applying', { turn: diamondState?.turn, fromKey, toKey });
-      const applied = diamondApplyMove(fromKey, toKey, false);
-      console.log('[diamond-ai] applied', { applied, nextTurn: diamondState?.turn });
+      diamondApplyMove(fromKey, toKey, false);
+      console.log('[diamond-ai] applied', { nextTurn: diamondState?.turn, winner: diamondState?.winner });
       if (typeof diamondDrawBoard === 'function') diamondDrawBoard();
       if (typeof diamondRenderPlayers === 'function') diamondRenderPlayers();
       diamondUpdateTurnStatus();

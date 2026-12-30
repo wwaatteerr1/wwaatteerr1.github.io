@@ -1,6 +1,6 @@
 {
-  "sha": "55fccd041d9e4a13304cf0319c66d8bb768442c3",
-  "shortSha": "55fccd0",
-  "builtAt": "2026-12-30T14:26:00Z",
-  "note": "fix: diamondScheduleAiTurn winner(-1) 가드 및 예외 로깅"
+  "sha": "cfd210fb4be6fbd3fcdc5392a6d4186d7fb71e62",
+  "shortSha": "cfd210f",
+  "builtAt": "2026-12-30T14:32:00Z",
+  "note": "chore: diamond AI applied 로그 정리 및 turn 연쇄 확인"
 }
