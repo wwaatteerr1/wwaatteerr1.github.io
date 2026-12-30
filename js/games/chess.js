@@ -642,10 +642,10 @@ function chessRenderPlayers() {
   document.getElementById('chess-p2-avatar').style.background = isLocal ? '#1982c4' : (isAi ? '#6f42c1' : omokSafeColor(chessState.opp.color, '#888888'));
   document.getElementById('chess-p1-name').textContent = isLocal ? `${omokSafeName(user.name, '나')} (P1)` : `${omokSafeName(user.name, '나')} (나)`;
   document.getElementById('chess-p2-name').textContent = isLocal ? '친구 (로컬)' : (isAi ? `AI (${CHESS_AI_LABELS[chessState.aiLevel]})` : omokSafeName(chessState.opp.name, '대기 중'));
-  document.getElementById('chess-p1-dot').className = 'omok-stone-dot ' + (p1Color === 'w' ? 'white' : 'black');
-  document.getElementById('chess-p2-dot').className = 'omok-stone-dot ' + (p2Color === 'w' ? 'white' : 'black');
-  document.getElementById('chess-p1-label').textContent = p1Color === 'w' ? '백 (선공)' : '흑 (후공)';
-  document.getElementById('chess-p2-label').textContent = p2Color === 'w' ? '백 (선공)' : '흑 (후공)';
+  const chessP1Dot = document.getElementById('chess-p1-dot'); if (chessP1Dot) chessP1Dot.className = 'omok-stone-dot ' + (p1Color === 'w' ? 'white' : 'black');
+  const chessP2Dot = document.getElementById('chess-p2-dot'); if (chessP2Dot) chessP2Dot.className = 'omok-stone-dot ' + (p2Color === 'w' ? 'white' : 'black');
+  const chessP1Label = document.getElementById('chess-p1-label'); if (chessP1Label) { const d = document.getElementById('chess-p1-dot') || document.createElement('i'); d.id = 'chess-p1-dot'; d.className = 'omok-stone-dot ' + (p1Color === 'w' ? 'white' : 'black'); chessP1Label.replaceChildren(d, document.createTextNode(p1Color === 'w' ? '백 (선공)' : '흑 (후공)')); }
+  const chessP2Label = document.getElementById('chess-p2-label'); if (chessP2Label) { const d = document.getElementById('chess-p2-dot') || document.createElement('i'); d.id = 'chess-p2-dot'; d.className = 'omok-stone-dot ' + (p2Color === 'w' ? 'white' : 'black'); chessP2Label.replaceChildren(d, document.createTextNode(p2Color === 'w' ? '백 (선공)' : '흑 (후공)')); }
   const active = !chessState.gameOver && (isLocal || isAi || chessState.connected);
   p1Card.classList.toggle('active-turn', active && chessState.turn === p1Color);
   p2Card.classList.toggle('active-turn', active && chessState.turn === p2Color);
