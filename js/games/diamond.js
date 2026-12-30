@@ -483,12 +483,18 @@ function diamondScheduleAiTurn() {
   if (diamondState.turn === 0) return;
   diamondAiTimer = setTimeout(() => {
     diamondAiTimer = null;
-    if (!diamondAiEnabled || (diamondState?.mode ?? 'local') !== 'local' || diamondState?.winner != null) return;
-    const move = diamondPickAiMove();
-    if (move) {
+    try {
+      const mode = diamondState?.mode ?? 'local';
+      const winner = diamondState?.winner;
+      const finished = winner !== null && winner !== undefined && winner !== -1;
+      if (!diamondAiEnabled || mode !== 'local' || finished || diamondState?.turn === 0) return;
+      const move = diamondPickAiMove();
+      if (!move || !move.fromKey || !move.toKey) return;
       diamondApplyMove(move.fromKey, move.toKey, false);
       if (typeof diamondRenderPlayers === 'function') diamondRenderPlayers();
       diamondUpdateTurnStatus();
+    } catch (err) {
+      console.error('[diamond-ai] turn failed:', err);
     }
   }, 380);
 }
