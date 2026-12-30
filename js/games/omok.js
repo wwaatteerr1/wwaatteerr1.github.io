@@ -381,6 +381,8 @@ function omokGetCandidateCells(board) {
 function omokEvalCellPattern(board, row, col, stone) {
   const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
   let total = 0;
+  let openThrees = 0;
+  let fours = 0;
   for (const [dr, dc] of dirs) {
     let count = 1;
     let openEnds = 0;
@@ -398,16 +400,55 @@ function omokEvalCellPattern(board, row, col, stone) {
       if (board[r][c] === stone) count++;
       else { if (board[r][c] === 0) openEnds++; break; }
     }
+    // 한 칸 띄어진 패턴(점프 3/4) 보조 체크
+    let gapBonus = 0;
+    if (count < 5) {
+      for (const sgn of [1, -1]) {
+        const r1 = row + dr * sgn;
+        const c1 = col + dc * sgn;
+        if (r1 >= 0 && r1 < OMOK_SIZE && c1 >= 0 && c1 < OMOK_SIZE && board[r1][c1] === 0) {
+          let jumpCount = 0;
+          for (let step = 2; step < 5; step++) {
+            const r = row + dr * sgn * step;
+            const c = col + dc * sgn * step;
+            if (r < 0 || r >= OMOK_SIZE || c < 0 || c >= OMOK_SIZE) break;
+            if (board[r][c] === stone) jumpCount++;
+            else break;
+          }
+          if (count + jumpCount >= 4) gapBonus = Math.max(gapBonus, 2400);
+          else if (count + jumpCount === 3 && openEnds >= 1) gapBonus = Math.max(gapBonus, 900);
+        }
+      }
+    }
     if (count >= 5) total += 100000;
-    else if (count === 4 && openEnds === 2) total += 15000;
-    else if (count === 4 && openEnds === 1) total += 2500;
-    else if (count === 3 && openEnds === 2) total += 2200;
-    else if (count === 3 && openEnds === 1) total += 250;
-    else if (count === 2 && openEnds === 2) total += 180;
-    else if (count === 2 && openEnds === 1) total += 25;
+    else if (count === 4 && openEnds === 2) { total += 18000; fours++; }
+    else if (count === 4 && openEnds === 1) { total += 3200; fours++; }
+    else if (count === 3 && openEnds === 2) { total += 2600; openThrees++; }
+    else if (count === 3 && openEnds === 1) total += 320;
+    else if (count === 2 && openEnds === 2) total += 220;
+    else if (count === 2 && openEnds === 1) total += 30;
     else if (openEnds > 0) total += 5;
+    total += gapBonus;
   }
+  // 복합 위협(사사, 사삼, 쌍삼) 가산점
+  if (fours >= 2) total += 16000;
+  else if (fours >= 1 && openThrees >= 1) total += 14000;
+  else if (openThrees >= 2) total += 9000;
   return total;
+}
+
+function omokScoreStaticMove(board, cell, aiStone, playerStone, atkW, defW, centerW) {
+  const atk = omokEvalCellPattern(board, cell.row, cell.col, aiStone);
+  const def = omokEvalCellPattern(board, cell.row, cell.col, playerStone);
+  const centerDist = Math.abs(cell.row - 7) + Math.abs(cell.col - 7);
+  let score = atk * atkW + def * defW - centerDist * centerW;
+  if (atk >= 100000) score += 1000000;
+  else if (def >= 100000) score += 500000;
+  else if (atk >= 16000) score += 120000;
+  else if (def >= 16000) score += 80000;
+  else if (atk >= 9000) score += 25000;
+  else if (def >= 9000) score += 18000;
+  return { cell, atk, def, score };
 }
 
 function omokChooseAiMove() {
@@ -431,27 +472,47 @@ function omokChooseAiMove() {
     return candidates[Math.floor(Math.random() * candidates.length)];
   }
 
-  const atkW = level === 'hard' ? 1.12 : 1.0;
-  const defW = level === 'hard' ? 1.06 : 0.92;
-  const scored = candidates.map((cell) => {
-    const atk = omokEvalCellPattern(board, cell.row, cell.col, aiStone);
-    const def = omokEvalCellPattern(board, cell.row, cell.col, playerStone);
-    const centerDist = Math.abs(cell.row - 7) + Math.abs(cell.col - 7);
-    let score = atk * atkW + def * defW - centerDist * (level === 'hard' ? 2.5 : 1.2);
-    if (atk >= 100000) score += 1000000;
-    else if (def >= 100000) score += 500000;
-    return { cell, score };
-  });
+  const isHard = level === 'hard';
+  const atkW = isHard ? 1.18 : 1.05;
+  const defW = isHard ? 1.12 : 1.02;
+  const centerW = isHard ? 3.0 : 1.6;
+  const scored = candidates.map((cell) => omokScoreStaticMove(board, cell, aiStone, playerStone, atkW, defW, centerW));
   scored.sort((a, b) => b.score - a.score);
 
-  if (level === 'hard' || scored[0].score >= 500000) {
+  // 즉시 승리 또는 필수 방어(5목/열린4/쌍삼 이상)
+  if (scored[0].score >= 80000) {
     const topScore = scored[0].score;
     const topTies = scored.filter((item) => item.score >= topScore - 2);
     return topTies[Math.floor(Math.random() * topTies.length)].cell;
   }
-  const pickRange = Math.min(3, scored.length);
+
+  // 어려움: 상위 후보에 대해 1수 상대 응수 탐색(2-ply)
+  if (isHard) {
+    const beam = scored.slice(0, Math.min(12, scored.length));
+    let bestItem = beam[0];
+    let bestNet = -Infinity;
+    for (const item of beam) {
+      board[item.cell.row][item.cell.col] = aiStone;
+      const nextCandidates = omokGetCandidateCells(board);
+      let oppBest = 0;
+      for (const nc of nextCandidates) {
+        const oppScore = omokScoreStaticMove(board, nc, playerStone, aiStone, 1.08, 1.0, 2.0).score;
+        if (oppScore > oppBest) oppBest = oppScore;
+      }
+      board[item.cell.row][item.cell.col] = 0;
+      const net = item.score - oppBest * 0.85;
+      if (net > bestNet) {
+        bestNet = net;
+        bestItem = item;
+      }
+    }
+    return bestItem.cell;
+  }
+
+  // 보통: 상위 2개 수 중 85% 확률로 최선 수 선택
+  const pickRange = Math.min(2, scored.length);
   const topSlice = scored.slice(0, pickRange);
-  const idx = Math.random() < 0.7 ? 0 : Math.floor(Math.random() * topSlice.length);
+  const idx = Math.random() < 0.85 ? 0 : Math.floor(Math.random() * topSlice.length);
   return topSlice[idx].cell;
 }
 
