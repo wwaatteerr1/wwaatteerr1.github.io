@@ -220,7 +220,40 @@ function chessEvalBoard(board, aiColor) {
   return score;
 }
 
-function chessMinimax(board, castling, enPassant, depth, alpha, beta, color, aiColor) {
+function chessQuiescence(board, castling, enPassant, qDepth, alpha, beta, color, aiColor) {
+  const standPat = chessEvalBoard(board, aiColor);
+  if (qDepth === 0) return standPat;
+  const isMax = color === aiColor;
+  if (isMax) {
+    if (standPat >= beta) return beta;
+    if (standPat > alpha) alpha = standPat;
+  } else {
+    if (standPat <= alpha) return alpha;
+    if (standPat < beta) beta = standPat;
+  }
+
+  const captures = chessGetAllLegalMoves(board, color, castling, enPassant)
+    .filter((m) => chessGetCapturedValue(board, m, enPassant) > 0 || m.promo);
+  if (captures.length === 0) return standPat;
+
+  captures.sort((a, b) => chessMoveOrderScore(board, b, enPassant) - chessMoveOrderScore(board, a, enPassant));
+  const nextColor = color === 'w' ? 'b' : 'w';
+  for (const m of captures) {
+    const p = board[m.fromR][m.fromC];
+    const nb = chessApplyOnBoard(board, m, enPassant);
+    const score = chessQuiescence(nb, chessNextCastling(castling, p, m), chessNextEnPassant(p, m), qDepth - 1, alpha, beta, nextColor, aiColor);
+    if (isMax) {
+      if (score >= beta) return beta;
+      if (score > alpha) alpha = score;
+    } else {
+      if (score <= alpha) return alpha;
+      if (score < beta) beta = score;
+    }
+  }
+  return isMax ? alpha : beta;
+}
+
+function chessMinimax(board, castling, enPassant, depth, alpha, beta, color, aiColor, useQuiescence) {
   const moves = chessGetAllLegalMoves(board, color, castling, enPassant);
   if (moves.length === 0) {
     if (chessIsInCheck(board, color)) {
@@ -228,7 +261,11 @@ function chessMinimax(board, castling, enPassant, depth, alpha, beta, color, aiC
     }
     return 0;
   }
-  if (depth === 0) return chessEvalBoard(board, aiColor);
+  if (depth === 0) {
+    return useQuiescence
+      ? chessQuiescence(board, castling, enPassant, 2, alpha, beta, color, aiColor)
+      : chessEvalBoard(board, aiColor);
+  }
 
   moves.sort((a, b) => chessMoveOrderScore(board, b, enPassant) - chessMoveOrderScore(board, a, enPassant));
   const nextColor = color === 'w' ? 'b' : 'w';
@@ -237,7 +274,7 @@ function chessMinimax(board, castling, enPassant, depth, alpha, beta, color, aiC
     for (const m of moves) {
       const p = board[m.fromR][m.fromC];
       const nb = chessApplyOnBoard(board, m, enPassant);
-      const score = chessMinimax(nb, chessNextCastling(castling, p, m), chessNextEnPassant(p, m), depth - 1, alpha, beta, nextColor, aiColor);
+      const score = chessMinimax(nb, chessNextCastling(castling, p, m), chessNextEnPassant(p, m), depth - 1, alpha, beta, nextColor, aiColor, useQuiescence);
       if (score > best) best = score;
       if (best > alpha) alpha = best;
       if (beta <= alpha) break;
@@ -248,7 +285,7 @@ function chessMinimax(board, castling, enPassant, depth, alpha, beta, color, aiC
     for (const m of moves) {
       const p = board[m.fromR][m.fromC];
       const nb = chessApplyOnBoard(board, m, enPassant);
-      const score = chessMinimax(nb, chessNextCastling(castling, p, m), chessNextEnPassant(p, m), depth - 1, alpha, beta, nextColor, aiColor);
+      const score = chessMinimax(nb, chessNextCastling(castling, p, m), chessNextEnPassant(p, m), depth - 1, alpha, beta, nextColor, aiColor, useQuiescence);
       if (score < best) best = score;
       if (best < beta) beta = best;
       if (beta <= alpha) break;
@@ -268,33 +305,28 @@ function chessChooseAiMove() {
     return moves[Math.floor(Math.random() * moves.length)];
   }
 
-  if (level === 'normal') {
-    let bestScore = -1;
-    let bestMoves = [];
-    for (const m of moves) {
-      const p = chessState.board[m.fromR][m.fromC];
-      const nb = chessApplyOnBoard(chessState.board, m, chessState.enPassant);
-      if (chessIsInCheck(nb, oppColor) && chessGetAllLegalMoves(nb, oppColor, chessNextCastling(chessState.castling, p, m), chessNextEnPassant(p, m)).length === 0) {
-        return m;
-      }
-      const capVal = chessGetCapturedValue(chessState.board, m, chessState.enPassant);
-      const promoBonus = m.promo ? 800 : 0;
-      const score = capVal + promoBonus;
-      if (score > bestScore) {
-        bestScore = score;
-        bestMoves = [m];
-      } else if (score === bestScore) {
-        bestMoves.push(m);
-      }
-    }
-    return bestMoves[Math.floor(Math.random() * bestMoves.length)];
-  }
-
   for (let i = moves.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [moves[i], moves[j]] = [moves[j], moves[i]];
   }
   moves.sort((a, b) => chessMoveOrderScore(chessState.board, b, chessState.enPassant) - chessMoveOrderScore(chessState.board, a, chessState.enPassant));
+
+  if (level === 'normal') {
+    let alpha = -Infinity;
+    let bestScore = -Infinity;
+    let bestMove = moves[0];
+    for (const m of moves) {
+      const p = chessState.board[m.fromR][m.fromC];
+      const nb = chessApplyOnBoard(chessState.board, m, chessState.enPassant);
+      const score = chessMinimax(nb, chessNextCastling(chessState.castling, p, m), chessNextEnPassant(p, m), 1, alpha, Infinity, oppColor, aiColor, false);
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = m;
+        alpha = bestScore;
+      }
+    }
+    return bestMove;
+  }
 
   let pieceCount = 0;
   for (let r = 0; r < 8; r++) {
@@ -302,7 +334,7 @@ function chessChooseAiMove() {
       if (chessState.board[r][c]) pieceCount++;
     }
   }
-  const depth = (moves.length <= 26 || (pieceCount <= 12 && moves.length <= 36)) ? 3 : 2;
+  const depth = (pieceCount <= 10 && moves.length <= 24) ? 4 : 3;
 
   let alpha = -Infinity;
   let bestScore = -Infinity;
@@ -310,7 +342,7 @@ function chessChooseAiMove() {
   for (const m of moves) {
     const p = chessState.board[m.fromR][m.fromC];
     const nb = chessApplyOnBoard(chessState.board, m, chessState.enPassant);
-    const score = chessMinimax(nb, chessNextCastling(chessState.castling, p, m), chessNextEnPassant(p, m), depth - 1, alpha, Infinity, oppColor, aiColor);
+    const score = chessMinimax(nb, chessNextCastling(chessState.castling, p, m), chessNextEnPassant(p, m), depth - 1, alpha, Infinity, oppColor, aiColor, true);
     if (score > bestScore) {
       bestScore = score;
       bestMove = m;
