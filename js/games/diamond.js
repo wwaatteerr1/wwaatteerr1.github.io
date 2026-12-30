@@ -465,11 +465,18 @@ function diamondPickAiMove() {
     const gain = diamondHexDist(from, goal) - diamondHexDist(to, goal);
     let score = gain * 10;
     if (diamondAiDifficulty === 'hard') {
-      const chainMatch = (chainsByFrom.get(m.fromKey) || []).find(c => c.toKey === m.toKey);
+      const chains = chainsByFrom.get(m.fromKey) || [];
+      const chainMatch = chains.find(c => c.toKey === m.toKey);
+      const maxChainHops = chains.reduce((acc, c) => Math.max(acc, c.hops || 0), 0);
       const hops = chainMatch ? chainMatch.hops : (diamondHexDist(from, to) >= 2 ? 2 : 1);
-      const leftHome = homeZone.has(m.fromKey) && !homeZone.has(m.toKey) ? 6 : 0;
-      const goalZoneBonus = diamondGetZone(to.q, to.r) === turn ? 8 : 0;
-      score = gain * 12 + hops * 2.5 + leftHome + goalZoneBonus;
+      const chainBonus = hops * 6 + (chainMatch && hops === maxChainHops && hops >= 2 ? 5 : 0);
+      const leftHome = homeZone.has(m.fromKey) && !homeZone.has(m.toKey) ? 10 : 0;
+      const inGoalZone = diamondGetZone(to.q, to.r) === turn;
+      const goalZoneBonus = inGoalZone ? 14 : 0;
+      const goalDepthBonus = inGoalZone ? Math.max(0, 12 - diamondHexDist(to, goal)) * 1.5 : 0;
+      const oppPressure = diamondEstimateOpponentPressure(turn, m);
+      const jitter = ((m.fromKey.charCodeAt(0) * 13 + m.toKey.charCodeAt(0) * 7) % 5) * 0.15;
+      score = gain * 15 + chainBonus + leftHome + goalZoneBonus + goalDepthBonus - oppPressure + jitter;
     }
     if (score > bestScore) {
       bestScore = score;
@@ -477,6 +484,32 @@ function diamondPickAiMove() {
     }
   }
   return best;
+}
+
+function diamondEstimateOpponentPressure(aiTurn, candidateMove) {
+  const pieces = diamondState?.pieces || {};
+  const playerCount = diamondState?.playerCount || 2;
+  const simPieces = { ...pieces };
+  if (simPieces[candidateMove.fromKey] === aiTurn) {
+    delete simPieces[candidateMove.fromKey];
+    simPieces[candidateMove.toKey] = aiTurn;
+  }
+  let maxOppGain = 0;
+  for (let p = 0; p < playerCount; p++) {
+    if (p === aiTurn) continue;
+    const oppGoal = diamondGetTargetCenter(p);
+    for (const [k, owner] of Object.entries(simPieces)) {
+      if (owner !== p) continue;
+      const from = diamondParseKey(k);
+      const valid = diamondComputeValidMoves(k) || [];
+      for (const toKey of valid) {
+        const to = diamondParseKey(toKey);
+        const g = diamondHexDist(from, oppGoal) - diamondHexDist(to, oppGoal);
+        if (g > maxOppGain) maxOppGain = g;
+      }
+    }
+  }
+  return maxOppGain * 4.5;
 }
 
 function diamondScheduleAiTurn() {
