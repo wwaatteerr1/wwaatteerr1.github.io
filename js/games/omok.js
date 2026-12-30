@@ -570,10 +570,10 @@ function omokRenderPlayers() {
 
   const p1Dot = document.getElementById('omok-p1-dot');
   const p2Dot = document.getElementById('omok-p2-dot');
-  p1Dot.className = 'omok-stone-dot ' + (p1Stone === 1 ? 'black' : 'white');
-  p2Dot.className = 'omok-stone-dot ' + (p2Stone === 1 ? 'black' : 'white');
-  document.getElementById('omok-p1-label').textContent = p1Stone === 1 ? '흑돌 (선공)' : '백돌 (후공)';
-  document.getElementById('omok-p2-label').textContent = p2Stone === 1 ? '흑돌 (선공)' : '백돌 (후공)';
+  if (p1Dot) p1Dot.className = 'omok-stone-dot ' + (p1Stone === 1 ? 'black' : 'white');
+  if (p2Dot) p2Dot.className = 'omok-stone-dot ' + (p2Stone === 1 ? 'black' : 'white');
+  const p1Label = document.getElementById('omok-p1-label'); if (p1Label) { const d = p1Dot || document.createElement('i'); d.id = 'omok-p1-dot'; d.className = 'omok-stone-dot ' + (p1Stone === 1 ? 'black' : 'white'); p1Label.replaceChildren(d, document.createTextNode(p1Stone === 1 ? '흑돌 (선공)' : '백돌 (후공)')); }
+  const p2Label = document.getElementById('omok-p2-label'); if (p2Label) { const d = p2Dot || document.createElement('i'); d.id = 'omok-p2-dot'; d.className = 'omok-stone-dot ' + (p2Stone === 1 ? 'black' : 'white'); p2Label.replaceChildren(d, document.createTextNode(p2Stone === 1 ? '흑돌 (선공)' : '백돌 (후공)')); }
 
   const active = !omokState.gameOver && (isLocal || isAi || omokState.connected);
   p1Card.classList.toggle('active-turn', active && omokState.turn === p1Stone);
