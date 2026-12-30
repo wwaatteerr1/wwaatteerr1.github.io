@@ -461,7 +461,7 @@ function omokChooseAiMove() {
 
   const level = omokState.aiLevel;
   if (level === 'easy') {
-    if (Math.random() < 0.25) {
+    if (Math.random() < 0.75) {
       for (const cell of candidates) {
         if (omokEvalCellPattern(board, cell.row, cell.col, aiStone) >= 100000) return cell;
       }
@@ -469,7 +469,10 @@ function omokChooseAiMove() {
         if (omokEvalCellPattern(board, cell.row, cell.col, playerStone) >= 100000) return cell;
       }
     }
-    return candidates[Math.floor(Math.random() * candidates.length)];
+    const easyScored = candidates.map((cell) => omokScoreStaticMove(board, cell, aiStone, playerStone, 0.9, 0.85, 0.8));
+    easyScored.sort((a, b) => b.score - a.score);
+    const pickRange = Math.min(6, easyScored.length);
+    return easyScored[Math.floor(Math.random() * pickRange)].cell;
   }
 
   const isHard = level === 'hard';
