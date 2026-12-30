@@ -188,7 +188,6 @@ function updateUI() {
   document.getElementById('top-avatar').style.background = user.color;
   document.getElementById('avatar-torso').style.background = user.color;
 
-  document.getElementById('color-btn').forEach;
   document.querySelectorAll('.color-btn').forEach((btn) => {
     btn.classList.toggle('selected', btn.dataset.color === user.color);
   });
