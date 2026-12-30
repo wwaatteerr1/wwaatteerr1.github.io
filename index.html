@@ -185,9 +185,19 @@
             <div class="omok-tabs">
               <button type="button" id="chess-tab-online" class="active" onclick="chessSetMode('online')">온라인 대전 (방 코드)</button>
               <button type="button" id="chess-tab-local" onclick="chessSetMode('local')">한 화면 2인 대전</button>
+        <button type="button" id="chess-tab-ai" onclick="chessSetMode('ai')">AI 대전</button>
             </div>
 
-            <div id="chess-online-panel">
+            <div id="chess-ai-panel" class="hidden">
+        <div class="omok-row">
+          <button type="button" id="chess-ai-easy" class="omok-btn-sub" onclick="chessSetAiLevel('easy')">쉬움</button>
+          <button type="button" id="chess-ai-normal" class="omok-btn-blue" onclick="chessSetAiLevel('normal')">보통</button>
+          <button type="button" id="chess-ai-hard" class="omok-btn-sub" onclick="chessSetAiLevel('hard')">어려움</button>
+          <button type="button" class="omok-btn-sub" onclick="chessResetBoard(chessState.myColor); chessSetStatus(chessState.turn === chessState.myColor ? '새 대국 시작! 내 차례입니다.' : '새 대국 시작! AI가 두는 중...');">새 판 시작</button>
+        </div>
+      </div>
+
+      <div id="chess-online-panel">
               <div class="omok-row">
                 <button type="button" id="chess-create-btn" onclick="chessCreateRoom()">방 만들기</button>
                 <input type="text" id="chess-room-input" placeholder="방 코드 6자리 입력" maxlength="6" autocomplete="off" />

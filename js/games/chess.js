@@ -1,4 +1,4 @@
-/* 2인 네트워크 체스 (WebRTC P2P - PeerJS + 한 화면 2인 대전) */
+/* 2인 네트워크 체스 (WebRTC P2P - PeerJS + 한 화면 2인 대전 + AI 대전) */
 const CHESS_PEER_PREFIX = 'zzapblox-chess-v1-';
 const CHESS_GLYPHS = {
   wK: '♔', wQ: '♕', wR: '♖', wB: '♗', wN: '♘', wP: '♙',
@@ -28,8 +28,310 @@ const chessState = {
   rematchRequestedByOpp: false,
   attemptId: 0,
   connTimer: null,
-  reactTimer: null
+  reactTimer: null,
+  aiLevel: 'normal',
+  aiTimer: null
 };
+
+const CHESS_AI_LABELS = { easy: '쉬움', normal: '보통', hard: '어려움' };
+const CHESS_PIECE_VALUES = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 20000 };
+const CHESS_PST = {
+  P: [
+    [0, 0, 0, 0, 0, 0, 0, 0],
+    [50, 50, 50, 50, 50, 50, 50, 50],
+    [10, 10, 20, 30, 30, 20, 10, 10],
+    [5, 5, 10, 25, 25, 10, 5, 5],
+    [0, 0, 0, 20, 20, 0, 0, 0],
+    [5, -5, -10, 0, 0, -10, -5, 5],
+    [5, 10, 10, -20, -20, 10, 10, 5],
+    [0, 0, 0, 0, 0, 0, 0, 0]
+  ],
+  N: [
+    [-50, -40, -30, -30, -30, -30, -40, -50],
+    [-40, -20, 0, 0, 0, 0, -20, -40],
+    [-30, 0, 10, 15, 15, 10, 0, -30],
+    [-30, 5, 15, 20, 20, 15, 5, -30],
+    [-30, 0, 15, 20, 20, 15, 0, -30],
+    [-30, 5, 10, 15, 15, 10, 5, -30],
+    [-40, -20, 0, 5, 5, 0, -20, -40],
+    [-50, -40, -30, -30, -30, -30, -40, -50]
+  ],
+  B: [
+    [-20, -10, -10, -10, -10, -10, -10, -20],
+    [-10, 0, 0, 0, 0, 0, 0, -10],
+    [-10, 0, 5, 10, 10, 5, 0, -10],
+    [-10, 5, 5, 10, 10, 5, 5, -10],
+    [-10, 0, 10, 10, 10, 10, 0, -10],
+    [-10, 10, 10, 10, 10, 10, 10, -10],
+    [-10, 5, 0, 0, 0, 0, 5, -10],
+    [-20, -10, -10, -10, -10, -10, -10, -20]
+  ],
+  R: [
+    [0, 0, 0, 0, 0, 0, 0, 0],
+    [5, 10, 10, 10, 10, 10, 10, 5],
+    [-5, 0, 0, 0, 0, 0, 0, -5],
+    [-5, 0, 0, 0, 0, 0, 0, -5],
+    [-5, 0, 0, 0, 0, 0, 0, -5],
+    [-5, 0, 0, 0, 0, 0, 0, -5],
+    [-5, 0, 0, 0, 0, 0, 0, -5],
+    [0, 0, 0, 5, 5, 0, 0, 0]
+  ],
+  Q: [
+    [-20, -10, -10, -5, -5, -10, -10, -20],
+    [-10, 0, 0, 0, 0, 0, 0, -10],
+    [-10, 0, 5, 5, 5, 5, 0, -10],
+    [-5, 0, 5, 5, 5, 5, 0, -5],
+    [0, 0, 5, 5, 5, 5, 0, -5],
+    [-10, 5, 5, 5, 5, 5, 0, -10],
+    [-10, 0, 5, 0, 0, 0, 0, -10],
+    [-20, -10, -10, -5, -5, -10, -10, -20]
+  ],
+  K: [
+    [-30, -40, -40, -50, -50, -40, -40, -30],
+    [-30, -40, -40, -50, -50, -40, -40, -30],
+    [-30, -40, -40, -50, -50, -40, -40, -30],
+    [-30, -40, -40, -50, -50, -40, -40, -30],
+    [-20, -30, -30, -40, -40, -30, -30, -20],
+    [-10, -20, -20, -20, -20, -20, -20, -10],
+    [20, 20, 0, 0, 0, 0, 20, 20],
+    [20, 30, 10, 0, 0, 10, 30, 20]
+  ]
+};
+const CHESS_PST_K_END = [
+  [-50, -40, -30, -20, -20, -30, -40, -50],
+  [-30, -20, -10, 0, 0, -10, -20, -30],
+  [-30, -10, 20, 30, 30, 20, -10, -30],
+  [-30, -10, 30, 40, 40, 30, -10, -30],
+  [-30, -10, 30, 40, 40, 30, -10, -30],
+  [-30, -10, 20, 30, 30, 20, -10, -30],
+  [-30, -30, 0, 0, 0, 0, -30, -30],
+  [-50, -30, -30, -30, -30, -30, -30, -50]
+];
+
+function chessClearAiTimer() {
+  if (chessState.aiTimer) {
+    clearTimeout(chessState.aiTimer);
+    chessState.aiTimer = null;
+  }
+}
+
+function chessUpdateAiButtons() {
+  ['easy', 'normal', 'hard'].forEach((lv) => {
+    const btn = document.getElementById('chess-ai-' + lv);
+    if (btn) btn.className = lv === chessState.aiLevel ? 'omok-btn-blue' : 'omok-btn-sub';
+  });
+}
+
+function chessSetAiLevel(level) {
+  if (!Object.prototype.hasOwnProperty.call(CHESS_AI_LABELS, level)) return;
+  chessState.aiLevel = level;
+  chessUpdateAiButtons();
+  if (chessState.mode === 'ai') {
+    chessResetBoard('w');
+    chessSetStatus(`AI 대전 (${CHESS_AI_LABELS[level]}) 시작! 내 차례(백)입니다.`);
+  }
+}
+
+function chessNextCastling(castling, piece, move) {
+  const next = { wK: castling.wK, wQ: castling.wQ, bK: castling.bK, bQ: castling.bQ };
+  if (piece === 'wK') { next.wK = false; next.wQ = false; }
+  if (piece === 'bK') { next.bK = false; next.bQ = false; }
+  if (move.fromR === 7 && move.fromC === 0) next.wQ = false;
+  if (move.fromR === 7 && move.fromC === 7) next.wK = false;
+  if (move.fromR === 0 && move.fromC === 0) next.bQ = false;
+  if (move.fromR === 0 && move.fromC === 7) next.bK = false;
+  if (move.toR === 7 && move.toC === 0) next.wQ = false;
+  if (move.toR === 7 && move.toC === 7) next.wK = false;
+  if (move.toR === 0 && move.toC === 0) next.bQ = false;
+  if (move.toR === 0 && move.toC === 7) next.bK = false;
+  return next;
+}
+
+function chessNextEnPassant(piece, move) {
+  return (piece[1] === 'P' && Math.abs(move.toR - move.fromR) === 2)
+    ? { r: (move.fromR + move.toR) / 2, c: move.fromC }
+    : null;
+}
+
+function chessGetCapturedValue(board, move, enPassant) {
+  const target = board[move.toR][move.toC];
+  if (target) return CHESS_PIECE_VALUES[target[1]] || 0;
+  const piece = board[move.fromR][move.fromC];
+  if (piece && piece[1] === 'P' && enPassant && move.toR === enPassant.r && move.toC === enPassant.c) {
+    return CHESS_PIECE_VALUES.P;
+  }
+  return 0;
+}
+
+function chessGetAllLegalMoves(board, color, castling, enPassant) {
+  const moves = [];
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const p = board[r][c];
+      if (!p || p[0] !== color) continue;
+      const pseudo = chessGetPseudoMoves(board, r, c, castling, enPassant);
+      for (const m of pseudo) {
+        const nb = chessApplyOnBoard(board, m, enPassant);
+        if (!chessIsInCheck(nb, color)) {
+          if (p[1] === 'P' && (m.toR === 0 || m.toR === 7)) m.promo = 'Q';
+          moves.push(m);
+        }
+      }
+    }
+  }
+  return moves;
+}
+
+function chessMoveOrderScore(board, move, enPassant) {
+  const capVal = chessGetCapturedValue(board, move, enPassant);
+  const attacker = board[move.fromR][move.fromC];
+  const attVal = attacker ? (CHESS_PIECE_VALUES[attacker[1]] || 0) : 0;
+  let score = capVal > 0 ? (capVal * 10 - attVal * 0.1 + 1000) : 0;
+  if (move.promo) score += 800;
+  return score;
+}
+
+function chessEvalBoard(board, aiColor) {
+  let score = 0;
+  let nonKingMat = 0;
+  let wKing = null;
+  let bKing = null;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const p = board[r][c];
+      if (!p) continue;
+      const color = p[0];
+      const type = p[1];
+      if (type === 'K') {
+        if (color === 'w') wKing = { r, c };
+        else bKing = { r, c };
+        continue;
+      }
+      const val = CHESS_PIECE_VALUES[type] || 0;
+      if (type !== 'P') nonKingMat += val;
+      const pr = color === 'w' ? r : 7 - r;
+      const pos = CHESS_PST[type][pr][c];
+      score += (color === aiColor ? 1 : -1) * (val + pos);
+    }
+  }
+  const kingTable = nonKingMat <= 2600 ? CHESS_PST_K_END : CHESS_PST.K;
+  if (wKing) score += (aiColor === 'w' ? 1 : -1) * (CHESS_PIECE_VALUES.K + kingTable[wKing.r][wKing.c]);
+  if (bKing) score += (aiColor === 'b' ? 1 : -1) * (CHESS_PIECE_VALUES.K + kingTable[7 - bKing.r][bKing.c]);
+  return score;
+}
+
+function chessMinimax(board, castling, enPassant, depth, alpha, beta, color, aiColor) {
+  const moves = chessGetAllLegalMoves(board, color, castling, enPassant);
+  if (moves.length === 0) {
+    if (chessIsInCheck(board, color)) {
+      return color === aiColor ? (-100000 - depth) : (100000 + depth);
+    }
+    return 0;
+  }
+  if (depth === 0) return chessEvalBoard(board, aiColor);
+
+  moves.sort((a, b) => chessMoveOrderScore(board, b, enPassant) - chessMoveOrderScore(board, a, enPassant));
+  const nextColor = color === 'w' ? 'b' : 'w';
+  if (color === aiColor) {
+    let best = -Infinity;
+    for (const m of moves) {
+      const p = board[m.fromR][m.fromC];
+      const nb = chessApplyOnBoard(board, m, enPassant);
+      const score = chessMinimax(nb, chessNextCastling(castling, p, m), chessNextEnPassant(p, m), depth - 1, alpha, beta, nextColor, aiColor);
+      if (score > best) best = score;
+      if (best > alpha) alpha = best;
+      if (beta <= alpha) break;
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for (const m of moves) {
+      const p = board[m.fromR][m.fromC];
+      const nb = chessApplyOnBoard(board, m, enPassant);
+      const score = chessMinimax(nb, chessNextCastling(castling, p, m), chessNextEnPassant(p, m), depth - 1, alpha, beta, nextColor, aiColor);
+      if (score < best) best = score;
+      if (best < beta) beta = best;
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
+}
+
+function chessChooseAiMove() {
+  const aiColor = chessState.myColor === 'w' ? 'b' : 'w';
+  const oppColor = chessState.myColor;
+  const moves = chessGetAllLegalMoves(chessState.board, aiColor, chessState.castling, chessState.enPassant);
+  if (moves.length === 0) return null;
+
+  const level = chessState.aiLevel;
+  if (level === 'easy') {
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+
+  if (level === 'normal') {
+    let bestScore = -1;
+    let bestMoves = [];
+    for (const m of moves) {
+      const p = chessState.board[m.fromR][m.fromC];
+      const nb = chessApplyOnBoard(chessState.board, m, chessState.enPassant);
+      if (chessIsInCheck(nb, oppColor) && chessGetAllLegalMoves(nb, oppColor, chessNextCastling(chessState.castling, p, m), chessNextEnPassant(p, m)).length === 0) {
+        return m;
+      }
+      const capVal = chessGetCapturedValue(chessState.board, m, chessState.enPassant);
+      const promoBonus = m.promo ? 800 : 0;
+      const score = capVal + promoBonus;
+      if (score > bestScore) {
+        bestScore = score;
+        bestMoves = [m];
+      } else if (score === bestScore) {
+        bestMoves.push(m);
+      }
+    }
+    return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+  }
+
+  for (let i = moves.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [moves[i], moves[j]] = [moves[j], moves[i]];
+  }
+  moves.sort((a, b) => chessMoveOrderScore(chessState.board, b, chessState.enPassant) - chessMoveOrderScore(chessState.board, a, chessState.enPassant));
+
+  let pieceCount = 0;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      if (chessState.board[r][c]) pieceCount++;
+    }
+  }
+  const depth = (moves.length <= 26 || (pieceCount <= 12 && moves.length <= 36)) ? 3 : 2;
+
+  let alpha = -Infinity;
+  let bestScore = -Infinity;
+  let bestMove = moves[0];
+  for (const m of moves) {
+    const p = chessState.board[m.fromR][m.fromC];
+    const nb = chessApplyOnBoard(chessState.board, m, chessState.enPassant);
+    const score = chessMinimax(nb, chessNextCastling(chessState.castling, p, m), chessNextEnPassant(p, m), depth - 1, alpha, Infinity, oppColor, aiColor);
+    if (score > bestScore) {
+      bestScore = score;
+      bestMove = m;
+      alpha = bestScore;
+    }
+  }
+  return bestMove;
+}
+
+function chessScheduleAiMove() {
+  chessClearAiTimer();
+  if (chessState.gameOver || chessState.mode !== 'ai' || chessState.turn === chessState.myColor) return;
+  const delay = chessState.aiLevel === 'hard' ? 420 : (chessState.aiLevel === 'normal' ? 360 : 300);
+  chessState.aiTimer = setTimeout(() => {
+    chessState.aiTimer = null;
+    if (chessState.gameOver || chessState.mode !== 'ai' || chessState.turn === chessState.myColor) return;
+    const move = chessChooseAiMove();
+    if (!move) return;
+    chessApplyMove(move, chessState.moveCount + 1);
+  }, delay);
+}
 
 function chessCreateInitialBoard() {
   const back = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
@@ -242,10 +544,12 @@ function chessShowReact(text) {
 function chessCanMoveNow() {
   if (chessState.gameOver) return false;
   if (chessState.mode === 'local') return true;
+  if (chessState.mode === 'ai') return chessState.turn === chessState.myColor;
   return chessState.connected && chessState.turn === chessState.myColor;
 }
 
 function chessResetBoard(myColor) {
+  chessClearAiTimer();
   chessState.board = chessCreateInitialBoard();
   chessState.turn = 'w';
   chessState.myColor = myColor;
@@ -260,6 +564,7 @@ function chessResetBoard(myColor) {
   chessState.rewarded = false;
   chessState.rematchRequestedByMe = false;
   chessState.rematchRequestedByOpp = false;
+  if (chessState.mode === 'ai' && chessState.turn !== chessState.myColor) chessScheduleAiMove();
   chessRenderPlayers();
   chessUpdateControls();
   chessRenderBoard();
@@ -271,11 +576,16 @@ function chessSetMode(mode) {
   chessState.mode = mode;
   document.getElementById('chess-tab-online').classList.toggle('active', mode === 'online');
   document.getElementById('chess-tab-local').classList.toggle('active', mode === 'local');
+  const aiTab = document.getElementById('chess-tab-ai');
+  if (aiTab) aiTab.classList.toggle('active', mode === 'ai');
+  const aiPanel = document.getElementById('chess-ai-panel');
+  if (aiPanel) aiPanel.classList.toggle('hidden', mode !== 'ai');
+  chessUpdateAiButtons();
   document.getElementById('chess-online-panel').classList.toggle('hidden', mode !== 'online');
   chessResetBoard('w');
   chessSetStatus(mode === 'local'
     ? '한 화면 2인 체스 시작! 백(선공) 차례입니다.'
-    : '방 만들기 또는 방 코드 입장으로 대전을 시작하세요.');
+    : (mode === 'ai' ? `AI 대전 (${CHESS_AI_LABELS[chessState.aiLevel]}) 시작! 내 차례(백)입니다.` : '방 만들기 또는 방 코드 입장으로 대전을 시작하세요.'));
   chessShowReact('');
 }
 
@@ -325,17 +635,18 @@ function chessRenderPlayers() {
   const p2Card = document.getElementById('chess-p2-card');
   if (!p1Card || !p2Card) return;
   const isLocal = chessState.mode === 'local';
+  const isAi = chessState.mode === 'ai';
   const p1Color = chessState.myColor;
   const p2Color = p1Color === 'w' ? 'b' : 'w';
   document.getElementById('chess-p1-avatar').style.background = omokSafeColor(user.color, '#8ac926');
-  document.getElementById('chess-p2-avatar').style.background = isLocal ? '#1982c4' : omokSafeColor(chessState.opp.color, '#888888');
+  document.getElementById('chess-p2-avatar').style.background = isLocal ? '#1982c4' : (isAi ? '#6f42c1' : omokSafeColor(chessState.opp.color, '#888888'));
   document.getElementById('chess-p1-name').textContent = isLocal ? `${omokSafeName(user.name, '나')} (P1)` : `${omokSafeName(user.name, '나')} (나)`;
-  document.getElementById('chess-p2-name').textContent = isLocal ? '친구 (로컬)' : omokSafeName(chessState.opp.name, '대기 중');
+  document.getElementById('chess-p2-name').textContent = isLocal ? '친구 (로컬)' : (isAi ? `AI (${CHESS_AI_LABELS[chessState.aiLevel]})` : omokSafeName(chessState.opp.name, '대기 중'));
   document.getElementById('chess-p1-dot').className = 'omok-stone-dot ' + (p1Color === 'w' ? 'white' : 'black');
   document.getElementById('chess-p2-dot').className = 'omok-stone-dot ' + (p2Color === 'w' ? 'white' : 'black');
   document.getElementById('chess-p1-label').textContent = p1Color === 'w' ? '백 (선공)' : '흑 (후공)';
   document.getElementById('chess-p2-label').textContent = p2Color === 'w' ? '백 (선공)' : '흑 (후공)';
-  const active = !chessState.gameOver && (isLocal || chessState.connected);
+  const active = !chessState.gameOver && (isLocal || isAi || chessState.connected);
   p1Card.classList.toggle('active-turn', active && chessState.turn === p1Color);
   p2Card.classList.toggle('active-turn', active && chessState.turn === p2Color);
 }
@@ -344,7 +655,7 @@ function chessRenderBoard() {
   const el = document.getElementById('chess-board');
   if (!el) return;
   if (!chessState.board) chessState.board = chessCreateInitialBoard();
-  const flipped = chessState.mode === 'online' && chessState.myColor === 'b';
+  const flipped = (chessState.mode === 'online' || chessState.mode === 'ai') && chessState.myColor === 'b';
   const inCheckColor = !chessState.gameOver && chessIsInCheck(chessState.board, chessState.turn) ? chessState.turn : null;
   const kingCheck = inCheckColor ? chessFindKing(chessState.board, inCheckColor) : null;
 
@@ -441,7 +752,7 @@ function chessApplyMove(move, seq) {
     } else if (chessState.turn === chessState.myColor) {
       chessSetStatus(`내 차례입니다! (${turnLabel})${checkTxt}`);
     } else {
-      chessSetStatus(`상대(${chessState.opp.name})가 두는 중...${checkTxt}`);
+      if (chessState.mode === 'ai') { chessSetStatus(`AI(${CHESS_AI_LABELS[chessState.aiLevel]})가 생각 중...${checkTxt}`); chessScheduleAiMove(); } else { chessSetStatus(`상대(${chessState.opp.name})가 두는 중...${checkTxt}`); }
     }
   }
   chessRenderBoard();
@@ -458,6 +769,18 @@ function chessAwardCoins(winner) {
     bonus = 10;
     const lbl = winner === 'draw' ? '스테일메이트(무승부)!' : (winner === 'w' ? '체크메이트! 백 승리!' : '체크메이트! 흑 승리!');
     msg = `${lbl} 참여 보상 +${bonus} 코인`;
+  } else if (chessState.mode === 'ai') {
+    const winRewards = { easy: 20, normal: 35, hard: 60 };
+    if (winner === 'draw') {
+      bonus = 15;
+      msg = `무승부(스테일메이트)! AI(${CHESS_AI_LABELS[chessState.aiLevel]}) 보상 +${bonus} 코인`;
+    } else if (winner === chessState.myColor) {
+      bonus = winRewards[chessState.aiLevel] || 35;
+      msg = `AI(${CHESS_AI_LABELS[chessState.aiLevel]}) 체크메이트 승리! 축하합니다 +${bonus} 코인`;
+    } else {
+      bonus = 10;
+      msg = `AI(${CHESS_AI_LABELS[chessState.aiLevel]})에게 패배했습니다. 참여 보상 +${bonus} 코인`;
+    }
   } else if (winner === 'draw') {
     bonus = 20;
     msg = `무승부(스테일메이트)! 보상 +${bonus} 코인`;
@@ -493,9 +816,9 @@ function chessSendReaction(id) {
 
 function chessRequestRematch() {
   if (!chessState.gameOver) return;
-  if (chessState.mode === 'local') {
+  if (chessState.mode === 'local' || chessState.mode === 'ai') {
     chessResetBoard(chessState.myColor === 'w' ? 'b' : 'w');
-    chessSetStatus('새 대국 시작! 백(선공) 차례입니다.');
+    chessSetStatus(chessState.mode === 'ai' ? (chessState.myColor === 'w' ? '새 대국 시작! 내가 백(선공)입니다.' : `새 대국 시작! AI(${CHESS_AI_LABELS[chessState.aiLevel]})가 백(선공)으로 먼저 둡니다.`) : '새 대국 시작! 백(선공) 차례입니다.');
     return;
   }
   if (!chessState.connected) return;
@@ -678,6 +1001,7 @@ function chessLeaveRoom() {
 
 function chessDisconnect(keepBoard) {
   chessState.attemptId += 1;
+  chessClearAiTimer();
   clearTimeout(chessState.connTimer);
   chessState.connTimer = null;
   if (chessState.conn) {
