@@ -495,7 +495,9 @@ function diamondScheduleAiTurn() {
         console.warn('[diamond-ai] invalid move:', move);
         return;
       }
-      diamondApplyMove(fromKey, toKey, false);
+      console.log('[diamond-ai] applying', { turn: diamondState?.turn, fromKey, toKey });
+      const applied = diamondApplyMove(fromKey, toKey, false);
+      console.log('[diamond-ai] applied', { applied, nextTurn: diamondState?.turn });
       if (typeof diamondDrawBoard === 'function') diamondDrawBoard();
       if (typeof diamondRenderPlayers === 'function') diamondRenderPlayers();
       diamondUpdateTurnStatus();
