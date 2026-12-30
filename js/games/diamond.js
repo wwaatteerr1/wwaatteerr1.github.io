@@ -479,8 +479,12 @@ function diamondPickAiMove() {
 function diamondScheduleAiTurn() {
   diamondClearAiTimer();
   const mode = diamondState?.mode ?? 'local';
-  if (!diamondAiEnabled || mode !== 'local' || diamondState?.winner != null) return;
-  if (diamondState.turn === 0) return;
+  const entryWinner = diamondState?.winner;
+  const entryFinished = entryWinner !== null && entryWinner !== undefined && entryWinner !== -1;
+  if (!diamondAiEnabled || mode !== 'local' || entryFinished || diamondState?.turn === 0) {
+    console.warn('[diamond-ai] skip schedule:', { diamondAiEnabled, mode, turn: diamondState?.turn, winner: entryWinner });
+    return;
+  }
   diamondAiTimer = setTimeout(() => {
     diamondAiTimer = null;
     try {
