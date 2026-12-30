@@ -330,6 +330,9 @@ function diamondApplyMove(fromKey, toKey, broadcast = true) {
   } else {
     diamondState.turn = (diamondState.turn + 1) % diamondState.playerCount;
     diamondUpdateTurnStatus();
+  if (diamondState?.mode === 'local' && diamondAiEnabled && (diamondState?.winner ?? -1) < 0 && diamondState?.turn > 0 && typeof diamondScheduleAiTurn === 'function') {
+    diamondScheduleAiTurn();
+  }
   }
   diamondRenderPlayers();
   diamondDrawBoard();
