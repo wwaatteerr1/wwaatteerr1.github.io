@@ -719,6 +719,16 @@
             <div class="omok-tabs">
               <button type="button" id="omok-tab-online" class="active" onclick="omokSetMode('online')">온라인 대전 (방 코드)</button>
               <button type="button" id="omok-tab-local" onclick="omokSetMode('local')">한 화면 2인 대전</button>
+              <button type="button" id="omok-tab-ai" onclick="omokSetMode('ai')">AI 대전</button>
+            </div>
+
+            <div id="omok-ai-panel" class="hidden">
+              <div class="omok-row">
+                <button type="button" id="omok-ai-easy" class="omok-btn-sub" onclick="omokSetAiLevel('easy')">쉬움</button>
+                <button type="button" id="omok-ai-normal" class="omok-btn-blue" onclick="omokSetAiLevel('normal')">보통</button>
+                <button type="button" id="omok-ai-hard" class="omok-btn-sub" onclick="omokSetAiLevel('hard')">어려움</button>
+                <button type="button" class="omok-btn-sub" onclick="omokResetBoard(omokState.myStone); omokSetStatus(omokState.turn === omokState.myStone ? '새 대국 시작! 내 차례입니다.' : '새 대국 시작! AI가 두는 중...');">새 판 시작</button>
+              </div>
             </div>
 
             <div id="omok-online-panel">
@@ -1312,6 +1322,8 @@
       opp: { name: '대기 중', color: '#888888' },
       rematchRequestedByMe: false,
       rematchRequestedByOpp: false,
+      aiLevel: 'normal',
+      aiTimer: null,
       attemptId: 0,
       connTimer: null,
       reactTimer: null
@@ -1453,6 +1465,7 @@
     function omokCanMoveNow() {
       if (omokState.gameOver) return false;
       if (omokState.mode === 'local') return true;
+      if (omokState.mode === 'ai') return omokState.turn === omokState.myStone;
       return omokState.connected && omokState.turn === omokState.myStone;
     }
 
@@ -1588,7 +1601,145 @@
       return null;
     }
 
+    const OMOK_AI_LABELS = { easy: '쉬움', normal: '보통', hard: '어려움' };
+
+    function omokClearAiTimer() {
+      if (omokState.aiTimer) {
+        clearTimeout(omokState.aiTimer);
+        omokState.aiTimer = null;
+      }
+    }
+
+    function omokSetAiLevel(level) {
+      if (!Object.prototype.hasOwnProperty.call(OMOK_AI_LABELS, level)) return;
+      omokState.aiLevel = level;
+      ['easy', 'normal', 'hard'].forEach((lv) => {
+        const btn = document.getElementById('omok-ai-' + lv);
+        if (!btn) return;
+        btn.classList.toggle('omok-btn-blue', lv === level);
+        btn.classList.toggle('omok-btn-sub', lv !== level);
+      });
+      if (omokState.mode === 'ai') {
+        omokResetBoard(1);
+        omokSetStatus(`AI 대전 (${OMOK_AI_LABELS[level]}) 시작! 내 차례(흑돌)입니다.`);
+      }
+    }
+
+    function omokGetCandidateCells(board) {
+      if (omokState.moveCount === 0) return [{ row: 7, col: 7 }];
+      const candidates = [];
+      for (let r = 0; r < OMOK_SIZE; r++) {
+        for (let c = 0; c < OMOK_SIZE; c++) {
+          if (board[r][c] !== 0) continue;
+          let near = false;
+          for (let dr = -2; dr <= 2 && !near; dr++) {
+            for (let dc = -2; dc <= 2; dc++) {
+              const nr = r + dr;
+              const nc = c + dc;
+              if (nr >= 0 && nr < OMOK_SIZE && nc >= 0 && nc < OMOK_SIZE && board[nr][nc] !== 0) {
+                near = true;
+                break;
+              }
+            }
+          }
+          if (near) candidates.push({ row: r, col: c });
+        }
+      }
+      return candidates;
+    }
+
+    function omokEvalCellPattern(board, row, col, stone) {
+      const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+      let total = 0;
+      for (const [dr, dc] of dirs) {
+        let count = 1;
+        let openEnds = 0;
+        for (let step = 1; step < 5; step++) {
+          const r = row + dr * step;
+          const c = col + dc * step;
+          if (r < 0 || r >= OMOK_SIZE || c < 0 || c >= OMOK_SIZE) break;
+          if (board[r][c] === stone) count++;
+          else { if (board[r][c] === 0) openEnds++; break; }
+        }
+        for (let step = 1; step < 5; step++) {
+          const r = row - dr * step;
+          const c = col - dc * step;
+          if (r < 0 || r >= OMOK_SIZE || c < 0 || c >= OMOK_SIZE) break;
+          if (board[r][c] === stone) count++;
+          else { if (board[r][c] === 0) openEnds++; break; }
+        }
+        if (count >= 5) total += 100000;
+        else if (count === 4 && openEnds === 2) total += 15000;
+        else if (count === 4 && openEnds === 1) total += 2500;
+        else if (count === 3 && openEnds === 2) total += 2200;
+        else if (count === 3 && openEnds === 1) total += 250;
+        else if (count === 2 && openEnds === 2) total += 180;
+        else if (count === 2 && openEnds === 1) total += 25;
+        else if (openEnds > 0) total += 5;
+      }
+      return total;
+    }
+
+    function omokChooseAiMove() {
+      const board = omokState.board;
+      const aiStone = omokState.myStone === 1 ? 2 : 1;
+      const playerStone = omokState.myStone;
+      const candidates = omokGetCandidateCells(board);
+      if (candidates.length === 0) return null;
+      if (candidates.length === 1) return candidates[0];
+
+      const level = omokState.aiLevel;
+      if (level === 'easy') {
+        if (Math.random() < 0.25) {
+          for (const cell of candidates) {
+            if (omokEvalCellPattern(board, cell.row, cell.col, aiStone) >= 100000) return cell;
+          }
+          for (const cell of candidates) {
+            if (omokEvalCellPattern(board, cell.row, cell.col, playerStone) >= 100000) return cell;
+          }
+        }
+        return candidates[Math.floor(Math.random() * candidates.length)];
+      }
+
+      const atkW = level === 'hard' ? 1.12 : 1.0;
+      const defW = level === 'hard' ? 1.06 : 0.92;
+      const scored = candidates.map((cell) => {
+        const atk = omokEvalCellPattern(board, cell.row, cell.col, aiStone);
+        const def = omokEvalCellPattern(board, cell.row, cell.col, playerStone);
+        const centerDist = Math.abs(cell.row - 7) + Math.abs(cell.col - 7);
+        let score = atk * atkW + def * defW - centerDist * (level === 'hard' ? 2.5 : 1.2);
+        if (atk >= 100000) score += 1000000;
+        else if (def >= 100000) score += 500000;
+        return { cell, score };
+      });
+      scored.sort((a, b) => b.score - a.score);
+
+      if (level === 'hard' || scored[0].score >= 500000) {
+        const topScore = scored[0].score;
+        const topTies = scored.filter((item) => item.score >= topScore - 2);
+        return topTies[Math.floor(Math.random() * topTies.length)].cell;
+      }
+      const pickRange = Math.min(3, scored.length);
+      const topSlice = scored.slice(0, pickRange);
+      const idx = Math.random() < 0.7 ? 0 : Math.floor(Math.random() * topSlice.length);
+      return topSlice[idx].cell;
+    }
+
+    function omokScheduleAiMove() {
+      omokClearAiTimer();
+      if (omokState.mode !== 'ai' || omokState.gameOver || omokState.turn === omokState.myStone) return;
+      const delay = omokState.aiLevel === 'hard' ? 420 : (omokState.aiLevel === 'normal' ? 360 : 300);
+      omokState.aiTimer = setTimeout(() => {
+        omokState.aiTimer = null;
+        if (omokState.mode !== 'ai' || omokState.gameOver || omokState.turn === omokState.myStone) return;
+        const move = omokChooseAiMove();
+        if (!move) return;
+        omokApplyMove(move.row, move.col, omokState.turn, omokState.moveCount + 1);
+      }, delay);
+    }
+
     function omokResetBoard(myStone) {
+      omokClearAiTimer();
       omokState.board = omokCreateEmptyBoard();
       omokState.turn = 1;
       omokState.myStone = myStone;
@@ -1603,18 +1754,27 @@
       omokRenderPlayers();
       omokUpdateControls();
       omokDrawBoard();
+      if (omokState.mode === 'ai' && omokState.turn !== omokState.myStone) {
+        omokScheduleAiMove();
+      }
     }
 
     function omokSetMode(mode) {
       if (omokState.mode === mode) return;
       omokDisconnect(false);
+      omokClearAiTimer();
       omokState.mode = mode;
       document.getElementById('omok-tab-online').classList.toggle('active', mode === 'online');
       document.getElementById('omok-tab-local').classList.toggle('active', mode === 'local');
+      document.getElementById('omok-tab-ai').classList.toggle('active', mode === 'ai');
       document.getElementById('omok-online-panel').classList.toggle('hidden', mode !== 'online');
+      document.getElementById('omok-ai-panel').classList.toggle('hidden', mode !== 'ai');
       if (mode === 'local') {
         omokResetBoard(1);
         omokSetStatus('한 화면 2인 대전 시작! 흑돌 차례입니다.');
+      } else if (mode === 'ai') {
+        omokResetBoard(1);
+        omokSetStatus(`AI 대전 (${OMOK_AI_LABELS[omokState.aiLevel]}) 시작! 내 차례(흑돌)입니다.`);
       } else {
         omokResetBoard(1);
         omokSetStatus('방 만들기 또는 방 코드 입장으로 대전을 시작하세요.');
@@ -1669,13 +1829,16 @@
       if (!p1Card || !p2Card) return;
 
       const isLocal = omokState.mode === 'local';
+      const isAi = omokState.mode === 'ai';
       const p1Stone = omokState.myStone;
       const p2Stone = p1Stone === 1 ? 2 : 1;
 
       const myName = omokSafeName(user.name, '나');
       const myColor = omokSafeColor(user.color, '#8ac926');
-      const oppName = isLocal ? '친구 (로컬)' : omokSafeName(omokState.opp.name, '대기 중');
-      const oppColor = isLocal ? '#1982c4' : omokSafeColor(omokState.opp.color, '#888888');
+      const oppName = isLocal
+        ? '친구 (로컬)'
+        : (isAi ? `AI (${OMOK_AI_LABELS[omokState.aiLevel]})` : omokSafeName(omokState.opp.name, '대기 중'));
+      const oppColor = isLocal ? '#1982c4' : (isAi ? '#6f42c1' : omokSafeColor(omokState.opp.color, '#888888'));
 
       document.getElementById('omok-p1-avatar').style.background = myColor;
       document.getElementById('omok-p2-avatar').style.background = oppColor;
@@ -1689,7 +1852,7 @@
       document.getElementById('omok-p1-label').textContent = p1Stone === 1 ? '흑돌 (선공)' : '백돌 (후공)';
       document.getElementById('omok-p2-label').textContent = p2Stone === 1 ? '흑돌 (선공)' : '백돌 (후공)';
 
-      const active = !omokState.gameOver && (isLocal || omokState.connected);
+      const active = !omokState.gameOver && (isLocal || isAi || omokState.connected);
       p1Card.classList.toggle('active-turn', active && omokState.turn === p1Stone);
       p2Card.classList.toggle('active-turn', active && omokState.turn === p2Stone);
     }
@@ -1736,6 +1899,12 @@
       if (omokState.mode === 'local') {
         const turnText = omokState.turn === 1 ? '흑돌' : '백돌';
         omokSetStatus(`${turnText} 차례입니다.`);
+      } else if (omokState.mode === 'ai') {
+        if (omokState.turn === omokState.myStone) {
+          omokSetStatus(`내 차례입니다! (${omokState.myStone === 1 ? '흑돌' : '백돌'})`);
+        } else {
+          omokSetStatus(`AI(${OMOK_AI_LABELS[omokState.aiLevel]})가 생각 중...`);
+        }
       } else if (omokState.turn === omokState.myStone) {
         omokSetStatus(`내 차례입니다! (${omokState.myStone === 1 ? '흑돌' : '백돌'})`);
       } else {
@@ -1743,6 +1912,9 @@
       }
       omokDrawBoard();
       omokRenderPlayers();
+      if (omokState.mode === 'ai' && omokState.turn !== omokState.myStone) {
+        omokScheduleAiMove();
+      }
     }
 
     function omokAwardCoins(winner) {
@@ -1754,6 +1926,18 @@
         bonus = 10;
         const winLabel = winner === 0 ? '무승부!' : (winner === 1 ? '흑돌 승리!' : '백돌 승리!');
         msg = `${winLabel} 참여 보상 +${bonus} 코인`;
+      } else if (omokState.mode === 'ai') {
+        const winRewards = { easy: 20, normal: 35, hard: 60 };
+        if (winner === 0) {
+          bonus = 15;
+          msg = `무승부! AI(${OMOK_AI_LABELS[omokState.aiLevel]}) 보상 +${bonus} 코인`;
+        } else if (winner === omokState.myStone) {
+          bonus = winRewards[omokState.aiLevel] || 35;
+          msg = `AI(${OMOK_AI_LABELS[omokState.aiLevel]}) 승리! 축하합니다 +${bonus} 코인`;
+        } else {
+          bonus = 5;
+          msg = `AI(${OMOK_AI_LABELS[omokState.aiLevel]})에게 패배했습니다. 참여 보상 +${bonus} 코인`;
+        }
       } else if (winner === 0) {
         bonus = 20;
         msg = `무승부! 보상 +${bonus} 코인`;
@@ -1789,10 +1973,16 @@
 
     function omokRequestRematch() {
       if (!omokState.gameOver) return;
-      if (omokState.mode === 'local') {
+      if (omokState.mode === 'local' || omokState.mode === 'ai') {
         const nextStone = omokState.myStone === 1 ? 2 : 1;
         omokResetBoard(nextStone);
-        omokSetStatus('새 대국 시작! 흑돌 차례입니다.');
+        if (omokState.mode === 'ai') {
+          omokSetStatus(nextStone === 1
+            ? `새 대국 시작! 내가 흑돌(선공)입니다.`
+            : `새 대국 시작! AI(${OMOK_AI_LABELS[omokState.aiLevel]})가 흑돌(선공)로 먼저 둡니다.`);
+        } else {
+          omokSetStatus('새 대국 시작! 흑돌 차례입니다.');
+        }
         return;
       }
       if (!omokState.connected) return;
