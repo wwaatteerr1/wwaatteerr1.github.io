@@ -3,6 +3,8 @@ const OTHELLO_SIZE = 8;
 const OTHELLO_PEER_PREFIX = 'zzapblox-othello-v1-';
 const OTHELLO_DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
 const othelloState = {
+  aiLevel: 'normal',
+  aiTimer: null,
   mode: 'online',
   board: null,
   turn: 1,
@@ -88,16 +90,177 @@ function othelloShowReact(text) {
   othelloState.reactTimer = setTimeout(() => { el.textContent = ''; }, 3000);
 }
 
+const OTHELLO_AI_LABELS = { easy: '쉬움', normal: '보통', hard: '어려움' };
+const OTHELLO_POS_WEIGHTS = [
+  [120, -20, 20, 5, 5, 20, -20, 120],
+  [-20, -40, -5, -5, -5, -5, -40, -20],
+  [20, -5, 15, 3, 3, 15, -5, 20],
+  [5, -5, 3, 3, 3, 3, -5, 5],
+  [5, -5, 3, 3, 3, 3, -5, 5],
+  [20, -5, 15, 3, 3, 15, -5, 20],
+  [-20, -40, -5, -5, -5, -5, -40, -20],
+  [120, -20, 20, 5, 5, 20, -20, 120]
+];
+
+function othelloClearAiTimer() {
+  if (othelloState.aiTimer) {
+    clearTimeout(othelloState.aiTimer);
+    othelloState.aiTimer = null;
+  }
+}
+
+function othelloSetAiLevel(level) {
+  if (!Object.prototype.hasOwnProperty.call(OTHELLO_AI_LABELS, level)) return;
+  othelloClearAiTimer();
+  othelloState.aiLevel = level;
+  ['easy', 'normal', 'hard'].forEach((lv) => {
+    const btn = document.getElementById('othello-ai-' + lv);
+    if (btn) btn.className = lv === level ? 'omok-btn-blue' : 'omok-btn-sub';
+  });
+  if (othelloState.mode === 'ai') {
+    othelloResetBoard(1);
+    othelloSetStatus(`AI 대전 (${OTHELLO_AI_LABELS[level]}) 시작! 내 차례(흑)입니다.`);
+  }
+}
+
+function othelloCloneBoard(board) {
+  return board.map((row) => row.slice());
+}
+
+function othelloSimMove(board, r, c, color) {
+  const flips = othelloGetFlips(board, r, c, color);
+  const next = othelloCloneBoard(board);
+  next[r][c] = color;
+  for (let i = 0; i < flips.length; i++) next[flips[i].r][flips[i].c] = color;
+  return next;
+}
+
+function othelloEvalBoard(board, aiColor) {
+  const oppColor = aiColor === 1 ? 2 : 1;
+  let posScore = 0;
+  let aiDiscs = 0;
+  let oppDiscs = 0;
+  let empty = 0;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const v = board[r][c];
+      if (v === aiColor) { posScore += OTHELLO_POS_WEIGHTS[r][c]; aiDiscs++; }
+      else if (v === oppColor) { posScore -= OTHELLO_POS_WEIGHTS[r][c]; oppDiscs++; }
+      else empty++;
+    }
+  }
+  const aiMoves = othelloGetValidMoves(board, aiColor).length;
+  const oppMoves = othelloGetValidMoves(board, oppColor).length;
+  if (aiMoves === 0 && oppMoves === 0) {
+    if (aiDiscs > oppDiscs) return 100000 + (aiDiscs - oppDiscs);
+    if (aiDiscs < oppDiscs) return -100000 + (aiDiscs - oppDiscs);
+    return 0;
+  }
+  const mobility = (aiMoves - oppMoves) * 4;
+  const discDiff = empty <= 12 ? (aiDiscs - oppDiscs) * 8 : (aiDiscs - oppDiscs);
+  return posScore + mobility + discDiff;
+}
+
+function othelloMinimax(board, depth, alpha, beta, turnColor, aiColor) {
+  const oppColor = turnColor === 1 ? 2 : 1;
+  const moves = othelloGetValidMoves(board, turnColor);
+  if (depth === 0) return othelloEvalBoard(board, aiColor);
+  if (moves.length === 0) {
+    const oppMoves = othelloGetValidMoves(board, oppColor);
+    if (oppMoves.length === 0) return othelloEvalBoard(board, aiColor);
+    return othelloMinimax(board, depth - 1, alpha, beta, oppColor, aiColor);
+  }
+  const isMax = turnColor === aiColor;
+  if (isMax) {
+    let best = -Infinity;
+    for (let i = 0; i < moves.length; i++) {
+      const m = moves[i];
+      const next = othelloSimMove(board, m.r, m.c, turnColor);
+      const val = othelloMinimax(next, depth - 1, alpha, beta, oppColor, aiColor);
+      if (val > best) best = val;
+      if (best > alpha) alpha = best;
+      if (beta <= alpha) break;
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for (let i = 0; i < moves.length; i++) {
+      const m = moves[i];
+      const next = othelloSimMove(board, m.r, m.c, turnColor);
+      const val = othelloMinimax(next, depth - 1, alpha, beta, oppColor, aiColor);
+      if (val < best) best = val;
+      if (best < beta) beta = best;
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
+}
+
+function othelloChooseAiMove() {
+  const aiColor = othelloState.turn;
+  const oppColor = aiColor === 1 ? 2 : 1;
+  const moves = othelloGetValidMoves(othelloState.board, aiColor);
+  if (moves.length === 0) return null;
+  if (moves.length === 1) return moves[0];
+  const level = othelloState.aiLevel;
+  if (level === 'easy') {
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+  if (level === 'normal') {
+    let bestScore = -Infinity;
+    let bestMoves = [];
+    for (let i = 0; i < moves.length; i++) {
+      const m = moves[i];
+      const flips = othelloGetFlips(othelloState.board, m.r, m.c, aiColor).length;
+      const isCorner = (m.r === 0 || m.r === 7) && (m.c === 0 || m.c === 7);
+      const score = (isCorner ? 1000 : 0) + flips;
+      if (score > bestScore) { bestScore = score; bestMoves = [m]; }
+      else if (score === bestScore) bestMoves.push(m);
+    }
+    return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+  }
+  const depth = moves.length > 14 ? 2 : 3;
+  let bestScore = -Infinity;
+  let bestMoves = [];
+  for (let i = 0; i < moves.length; i++) {
+    const m = moves[i];
+    const next = othelloSimMove(othelloState.board, m.r, m.c, aiColor);
+    const val = othelloMinimax(next, depth - 1, -Infinity, Infinity, oppColor, aiColor);
+    if (val > bestScore) { bestScore = val; bestMoves = [m]; }
+    else if (val === bestScore) bestMoves.push(m);
+  }
+  return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+}
+
+function othelloScheduleAiMove() {
+  othelloClearAiTimer();
+  if (othelloState.mode !== 'ai' || othelloState.gameOver || othelloState.turn === othelloState.myColor) return;
+  const delay = othelloState.aiLevel === 'hard' ? 420 : (othelloState.aiLevel === 'normal' ? 360 : 300);
+  othelloState.aiTimer = setTimeout(() => {
+    othelloState.aiTimer = null;
+    if (othelloState.mode !== 'ai' || othelloState.gameOver || othelloState.turn === othelloState.myColor) return;
+    const move = othelloChooseAiMove();
+    if (!move) return;
+    othelloApplyMove(move.r, move.c, othelloState.turn, othelloState.moveCount + 1);
+  }, delay);
+}
+
 function othelloCanMoveNow() {
   if (othelloState.gameOver) return false;
   if (othelloState.mode === 'local') return true;
+  if (othelloState.mode === 'ai') return othelloState.turn === othelloState.myColor;
   return othelloState.connected && othelloState.turn === othelloState.myColor;
 }
 
 function othelloResetBoard(myColor) {
+  othelloClearAiTimer();
   othelloState.board = othelloCreateInitialBoard();
   othelloState.turn = 1;
   othelloState.myColor = myColor;
+  othelloState.gameOver = false;
+  if (othelloState.mode === 'ai' && othelloState.turn !== othelloState.myColor) {
+    othelloScheduleAiMove();
+  }
   othelloState.lastMove = null;
   othelloState.moveCount = 0;
   othelloState.gameOver = false;
@@ -116,11 +279,15 @@ function othelloSetMode(mode) {
   othelloState.mode = mode;
   document.getElementById('othello-tab-online').classList.toggle('active', mode === 'online');
   document.getElementById('othello-tab-local').classList.toggle('active', mode === 'local');
+  const othelloAiTab = document.getElementById('othello-tab-ai');
+  if (othelloAiTab) othelloAiTab.classList.toggle('active', mode === 'ai');
   document.getElementById('othello-online-panel').classList.toggle('hidden', mode !== 'online');
+  const othelloAiPanel = document.getElementById('othello-ai-panel');
+  if (othelloAiPanel) othelloAiPanel.classList.toggle('hidden', mode !== 'ai');
   othelloResetBoard(1);
   othelloSetStatus(mode === 'local'
     ? '한 화면 2인 오델로 시작! 흑(선공) 차례입니다.'
-    : '방 만들기 또는 방 코드 입장으로 대전을 시작하세요.');
+    : mode === 'ai' ? `AI 대전 (${OTHELLO_AI_LABELS[othelloState.aiLevel]}) 시작! 내 차례(흑)입니다.` : '방 만들기 또는 방 코드 입장으로 대전을 시작하세요.');
   othelloShowReact('');
 }
 
@@ -170,17 +337,18 @@ function othelloRenderPlayers() {
   const p2Card = document.getElementById('othello-p2-card');
   if (!p1Card || !p2Card) return;
   const isLocal = othelloState.mode === 'local';
+  const isAi = othelloState.mode === 'ai';
   const p1Color = othelloState.myColor;
   const p2Color = p1Color === 1 ? 2 : 1;
   document.getElementById('othello-p1-avatar').style.background = omokSafeColor(user.color, '#8ac926');
-  document.getElementById('othello-p2-avatar').style.background = isLocal ? '#1982c4' : omokSafeColor(othelloState.opp.color, '#888888');
+  const othelloP2Avatar = document.getElementById('othello-p2-avatar'); if (othelloP2Avatar) othelloP2Avatar.style.background = isLocal ? '#1982c4' : (isAi ? '#6f42c1' : omokSafeColor(othelloState.opp.color, '#888888'));
   document.getElementById('othello-p1-name').textContent = isLocal ? `${omokSafeName(user.name, '나')} (P1)` : `${omokSafeName(user.name, '나')} (나)`;
-  document.getElementById('othello-p2-name').textContent = isLocal ? '친구 (로컬)' : omokSafeName(othelloState.opp.name, '대기 중');
-  document.getElementById('othello-p1-dot').className = 'omok-stone-dot ' + (p1Color === 1 ? 'black' : 'white');
-  document.getElementById('othello-p2-dot').className = 'omok-stone-dot ' + (p2Color === 1 ? 'black' : 'white');
-  document.getElementById('othello-p1-label').textContent = p1Color === 1 ? '흑 (선공)' : '백 (후공)';
-  document.getElementById('othello-p2-label').textContent = p2Color === 1 ? '흑 (선공)' : '백 (후공)';
-  const active = !othelloState.gameOver && (isLocal || othelloState.connected);
+  const othelloP2Name = document.getElementById('othello-p2-name'); if (othelloP2Name) othelloP2Name.textContent = isLocal ? '친구 (로컬)' : (isAi ? `AI (${OTHELLO_AI_LABELS[othelloState.aiLevel]})` : omokSafeName(othelloState.opp.name, '대기 중'));
+  const othelloP1Dot = document.getElementById('othello-p1-dot'); if (othelloP1Dot) othelloP1Dot.className = 'omok-stone-dot ' + (p1Color === 1 ? 'black' : 'white');
+  const othelloP2Dot = document.getElementById('othello-p2-dot'); if (othelloP2Dot) othelloP2Dot.className = 'omok-stone-dot ' + (p2Color === 1 ? 'black' : 'white');
+  const othelloP1Label = document.getElementById('othello-p1-label'); if (othelloP1Label) { const d = document.getElementById('othello-p1-dot') || document.createElement('i'); d.id = 'othello-p1-dot'; d.className = 'omok-stone-dot ' + (p1Color === 1 ? 'black' : 'white'); othelloP1Label.replaceChildren(d, document.createTextNode(p1Color === 1 ? '흑 (선공)' : '백 (후공)')); }
+  const othelloP2Label = document.getElementById('othello-p2-label'); if (othelloP2Label) { const d = document.getElementById('othello-p2-dot') || document.createElement('i'); d.id = 'othello-p2-dot'; d.className = 'omok-stone-dot ' + (p2Color === 1 ? 'black' : 'white'); othelloP2Label.replaceChildren(d, document.createTextNode(p2Color === 1 ? '흑 (선공)' : '백 (후공)')); }
+  const active = !othelloState.gameOver && (isLocal || isAi || othelloState.connected);
   p1Card.classList.toggle('active-turn', active && othelloState.turn === p1Color);
   p2Card.classList.toggle('active-turn', active && othelloState.turn === p2Color);
 }
@@ -249,14 +417,17 @@ function othelloApplyMove(r, c, color, seq) {
     const lbl = next === 1 ? '흑' : '백';
     if (othelloState.mode === 'local') othelloSetStatus(`${lbl} 차례입니다.`);
     else if (othelloState.turn === othelloState.myColor) othelloSetStatus(`내 차례입니다! (${lbl})`);
+    else if (othelloState.mode === 'ai') { othelloSetStatus(`AI(${OTHELLO_AI_LABELS[othelloState.aiLevel]})가 생각 중...`); othelloScheduleAiMove(); }
     else othelloSetStatus(`상대(${othelloState.opp.name})가 두는 중...`);
   } else if (currMoves.length > 0) {
     othelloState.turn = color;
     const passLbl = next === 1 ? '흑' : '백';
     const keepLbl = color === 1 ? '흑' : '백';
     othelloSetStatus(`${passLbl}이 둘 곳이 없어 패스! ${keepLbl} 차례가 계속됩니다.`);
+    if (othelloState.mode === 'ai' && othelloState.turn !== othelloState.myColor) othelloScheduleAiMove();
   } else {
     othelloState.gameOver = true;
+    othelloClearAiTimer();
     const { black, white } = othelloCountDiscs(othelloState.board);
     othelloState.winner = black > white ? 1 : (white > black ? 2 : 0);
     othelloAwardCoins(othelloState.winner, black, white);
@@ -272,6 +443,23 @@ function othelloAwardCoins(winner, black, white) {
   let bonus = 0;
   let msg = '';
   const scoreTxt = `(흑 ${black} : 백 ${white})`;
+  if (othelloState.mode === 'ai') {
+    const winRewards = { easy: 20, normal: 35, hard: 60 };
+    const aiLbl = OTHELLO_AI_LABELS[othelloState.aiLevel] || '보통';
+    if (winner === 0) {
+      bonus = 15;
+      msg = `무승부! ${scoreTxt} AI(${aiLbl}) 보상 +${bonus} 코인`;
+    } else if (winner === othelloState.myColor) {
+      bonus = winRewards[othelloState.aiLevel] || 35;
+      msg = `승리! ${scoreTxt} AI(${aiLbl}) 격파 +${bonus} 코인`;
+    } else {
+      bonus = 5;
+      msg = `패배. ${scoreTxt} AI(${aiLbl}) 참여 보상 +${bonus} 코인`;
+    }
+    grantCoins(bonus);
+    othelloSetStatus(msg);
+    return;
+  }
   if (othelloState.mode === 'local') {
     bonus = 10;
     const lbl = winner === 0 ? '무승부!' : (winner === 1 ? '흑 승리!' : '백 승리!');
@@ -311,9 +499,9 @@ function othelloSendReaction(id) {
 
 function othelloRequestRematch() {
   if (!othelloState.gameOver) return;
-  if (othelloState.mode === 'local') {
+  if (othelloState.mode === 'local' || othelloState.mode === 'ai') {
     othelloResetBoard(othelloState.myColor === 1 ? 2 : 1);
-    othelloSetStatus('새 대국 시작! 흑(선공) 차례입니다.');
+    othelloSetStatus(othelloState.mode === 'ai' && othelloState.turn !== othelloState.myColor ? `새 대국 시작! AI(${OTHELLO_AI_LABELS[othelloState.aiLevel]})가 흑(선공)으로 먼저 둡니다.` : '새 대국 시작! 흑(선공) 차례입니다.');
     return;
   }
   if (!othelloState.connected) return;
@@ -494,6 +682,7 @@ function othelloLeaveRoom() {
 
 function othelloDisconnect(keepBoard) {
   othelloState.attemptId += 1;
+  othelloClearAiTimer();
   clearTimeout(othelloState.connTimer);
   othelloState.connTimer = null;
   if (othelloState.conn) {
