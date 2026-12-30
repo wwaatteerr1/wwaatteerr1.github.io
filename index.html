@@ -1053,6 +1053,49 @@
       return { name, coins, color };
     }
 
+    const INVITE_PARAMS = ['room', 'chess', 'othello', 'diamond'];
+
+    function copyTextWithFeedback(text, btnId, doneLabel, origLabel) {
+      if (!text) return;
+      const btn = document.getElementById(btnId);
+      const done = () => {
+        if (!btn) return;
+        btn.textContent = doneLabel;
+        setTimeout(() => { btn.textContent = origLabel; }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => omokFallbackCopy(text, done));
+      } else {
+        omokFallbackCopy(text, done);
+      }
+    }
+
+    function buildInviteLink(paramKey, code) {
+      const url = new URL(window.location.href);
+      INVITE_PARAMS.forEach((p) => url.searchParams.delete(p));
+      url.searchParams.set(paramKey, code);
+      return url.toString();
+    }
+
+    function applyInviteParam(paramKey, inputId, state, setMode, setStatus, label) {
+      const params = new URLSearchParams(window.location.search);
+      const raw = (params.get(paramKey) || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (raw.length !== 6) return false;
+      if (state.mode !== 'online') setMode('online');
+      const input = document.getElementById(inputId);
+      if (input && !input.disabled) {
+        input.value = raw;
+        setStatus(`초대받은 ${label} 방 코드(${raw})가 입력되었습니다. [입장하기]를 눌러주세요.`);
+      }
+      return true;
+    }
+
+    function grantCoins(bonus) {
+      user.coins += bonus;
+      saveUser();
+      updateUI();
+    }
+
     function switchTab(tab) {
       if (!TABS.includes(tab)) return;
       TABS.forEach((t) => {
@@ -1119,7 +1162,7 @@
       omokDisconnect(false);
       chessDisconnect(false);
       othelloDisconnect(false);
-      if (typeof diamondDisconnect === 'function') diamondDisconnect(false);
+      diamondDisconnect(false);
       localStorage.removeItem(STORAGE_SESSION_KEY);
       localStorage.removeItem(LEGACY_USER_KEY);
       user = { name: '', coins: 0, color: '#8ac926' };
@@ -1181,7 +1224,7 @@
       omokRenderPlayers();
       chessRenderPlayers();
       othelloRenderPlayers();
-      if (typeof diamondRenderPlayers === 'function') diamondRenderPlayers();
+      diamondRenderPlayers();
     }
 
     function updateLeaderboard() {
@@ -1721,9 +1764,7 @@
         bonus = 10;
         msg = `아쉽게 패배했습니다. 참여 보상 +${bonus} 코인`;
       }
-      user.coins += bonus;
-      saveUser();
-      updateUI();
+      grantCoins(bonus);
       omokSetStatus(msg);
     }
 
@@ -1775,52 +1816,16 @@
     }
 
     function omokCopyCode() {
-      const code = omokState.roomCode;
-      if (!code) return;
-      const btn = document.getElementById('omok-copy-btn');
-      const done = () => {
-        if (!btn) return;
-        btn.textContent = '복사됨!';
-        setTimeout(() => { btn.textContent = '코드 복사'; }, 1500);
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(code).then(done).catch(() => omokFallbackCopy(code, done));
-      } else {
-        omokFallbackCopy(code, done);
-      }
+      copyTextWithFeedback(omokState.roomCode, 'omok-copy-btn', '복사됨!', '코드 복사');
     }
 
     function omokCopyInviteLink() {
-      const code = omokState.roomCode;
-      if (!code) return;
-      const url = new URL(window.location.href);
-      url.searchParams.delete('chess');
-      url.searchParams.set('room', code);
-      const link = url.toString();
-      const btn = document.getElementById('omok-copy-link-btn');
-      const done = () => {
-        if (!btn) return;
-        btn.textContent = '링크 복사됨!';
-        setTimeout(() => { btn.textContent = '초대 링크 복사'; }, 1500);
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(link).then(done).catch(() => omokFallbackCopy(link, done));
-      } else {
-        omokFallbackCopy(link, done);
-      }
+      if (!omokState.roomCode) return;
+      copyTextWithFeedback(buildInviteLink('room', omokState.roomCode), 'omok-copy-link-btn', '링크 복사됨!', '초대 링크 복사');
     }
 
     function omokApplyInviteFromUrl() {
-      const params = new URLSearchParams(window.location.search);
-      const raw = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (raw.length !== 6) return false;
-      if (omokState.mode !== 'online') omokSetMode('online');
-      const input = document.getElementById('omok-room-input');
-      if (input && !input.disabled) {
-        input.value = raw;
-        omokSetStatus(`초대받은 방 코드(${raw})가 입력되었습니다. [입장하기]를 눌러주세요.`);
-      }
-      return true;
+      return applyInviteParam('room', 'omok-room-input', omokState, omokSetMode, omokSetStatus, '오목');
     }
 
     function omokFallbackCopy(text, cb) {
@@ -2551,9 +2556,7 @@
         bonus = 10;
         msg = `체크메이트 패배. 참여 보상 +${bonus} 코인`;
       }
-      user.coins += bonus;
-      saveUser();
-      updateUI();
+      grantCoins(bonus);
       chessSetStatus(msg);
     }
 
@@ -2602,38 +2605,16 @@
     }
 
     function chessCopyCode() {
-      const code = chessState.roomCode;
-      if (!code) return;
-      const btn = document.getElementById('chess-copy-btn');
-      const done = () => { if (!btn) return; btn.textContent = '복사됨!'; setTimeout(() => { btn.textContent = '코드 복사'; }, 1500); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done).catch(() => omokFallbackCopy(code, done));
-      else omokFallbackCopy(code, done);
+      copyTextWithFeedback(chessState.roomCode, 'chess-copy-btn', '복사됨!', '코드 복사');
     }
 
     function chessCopyInviteLink() {
-      const code = chessState.roomCode;
-      if (!code) return;
-      const url = new URL(window.location.href);
-      url.searchParams.delete('room');
-      url.searchParams.set('chess', code);
-      const link = url.toString();
-      const btn = document.getElementById('chess-copy-link-btn');
-      const done = () => { if (!btn) return; btn.textContent = '링크 복사됨!'; setTimeout(() => { btn.textContent = '초대 링크 복사'; }, 1500); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done).catch(() => omokFallbackCopy(link, done));
-      else omokFallbackCopy(link, done);
+      if (!chessState.roomCode) return;
+      copyTextWithFeedback(buildInviteLink('chess', chessState.roomCode), 'chess-copy-link-btn', '링크 복사됨!', '초대 링크 복사');
     }
 
     function chessApplyInviteFromUrl() {
-      const params = new URLSearchParams(window.location.search);
-      const raw = (params.get('chess') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (raw.length !== 6) return false;
-      if (chessState.mode !== 'online') chessSetMode('online');
-      const input = document.getElementById('chess-room-input');
-      if (input && !input.disabled) {
-        input.value = raw;
-        chessSetStatus(`초대받은 체스 방 코드(${raw})가 입력되었습니다. [입장하기]를 눌러주세요.`);
-      }
-      return true;
+      return applyInviteParam('chess', 'chess-room-input', chessState, chessSetMode, chessSetStatus, '체스');
     }
 
     function chessBindConn(conn, isHost, myAttempt) {
@@ -3095,9 +3076,7 @@
         bonus = 10;
         msg = `패배. ${scoreTxt} 참여 보상 +${bonus} 코인`;
       }
-      user.coins += bonus;
-      saveUser();
-      updateUI();
+      grantCoins(bonus);
       othelloSetStatus(msg);
     }
 
@@ -3146,39 +3125,16 @@
     }
 
     function othelloCopyCode() {
-      const code = othelloState.roomCode;
-      if (!code) return;
-      const btn = document.getElementById('othello-copy-btn');
-      const done = () => { if (!btn) return; btn.textContent = '복사됨!'; setTimeout(() => { btn.textContent = '코드 복사'; }, 1500); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done).catch(() => omokFallbackCopy(code, done));
-      else omokFallbackCopy(code, done);
+      copyTextWithFeedback(othelloState.roomCode, 'othello-copy-btn', '복사됨!', '코드 복사');
     }
 
     function othelloCopyInviteLink() {
-      const code = othelloState.roomCode;
-      if (!code) return;
-      const url = new URL(window.location.href);
-      url.searchParams.delete('room');
-      url.searchParams.delete('chess');
-      url.searchParams.set('othello', code);
-      const link = url.toString();
-      const btn = document.getElementById('othello-copy-link-btn');
-      const done = () => { if (!btn) return; btn.textContent = '링크 복사됨!'; setTimeout(() => { btn.textContent = '초대 링크 복사'; }, 1500); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done).catch(() => omokFallbackCopy(link, done));
-      else omokFallbackCopy(link, done);
+      if (!othelloState.roomCode) return;
+      copyTextWithFeedback(buildInviteLink('othello', othelloState.roomCode), 'othello-copy-link-btn', '링크 복사됨!', '초대 링크 복사');
     }
 
     function othelloApplyInviteFromUrl() {
-      const params = new URLSearchParams(window.location.search);
-      const raw = (params.get('othello') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (raw.length !== 6) return false;
-      if (othelloState.mode !== 'online') othelloSetMode('online');
-      const input = document.getElementById('othello-room-input');
-      if (input && !input.disabled) {
-        input.value = raw;
-        othelloSetStatus(`초대받은 오델로 방 코드(${raw})가 입력되었습니다. [입장하기]를 눌러주세요.`);
-      }
-      return true;
+      return applyInviteParam('othello', 'othello-room-input', othelloState, othelloSetMode, othelloSetStatus, '오델로');
     }
 
     function othelloBindConn(conn, isHost, myAttempt) {
