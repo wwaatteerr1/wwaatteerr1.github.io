@@ -181,7 +181,7 @@ function omokGetCellFromEvent(evt) {
   if (row < 0 || row >= OMOK_SIZE || col < 0 || col >= OMOK_SIZE) return null;
   const px = OMOK_PAD + col * OMOK_STEP;
   const py = OMOK_PAD + row * OMOK_STEP;
-  if (Math.hypot(x - px, y - py) > OMOK_STEP * 0.48) return null;
+  if (Math.hypot(x - px, y - py) > OMOK_STEP * 0.55) return null;
   return { row, col };
 }
 
@@ -368,6 +368,13 @@ function omokGetCandidateCells(board) {
       if (near) candidates.push({ row: r, col: c });
     }
   }
+  if (candidates.length === 0) {
+    for (let r = 0; r < OMOK_SIZE; r++) {
+      for (let c = 0; c < OMOK_SIZE; c++) {
+        if (board[r][c] === 0) candidates.push({ row: r, col: c });
+      }
+    }
+  }
   return candidates;
 }
 
@@ -455,9 +462,37 @@ function omokScheduleAiMove() {
   omokState.aiTimer = setTimeout(() => {
     omokState.aiTimer = null;
     if (omokState.mode !== 'ai' || omokState.gameOver || omokState.turn === omokState.myStone) return;
-    const move = omokChooseAiMove();
+    let move = null;
+    try { move = omokChooseAiMove(); } catch (e) { console.error('[omok] ai move:', e); }
+    if (!move) {
+      const emptyCells = [];
+      for (let r = 0; r < OMOK_SIZE; r++) {
+        for (let c = 0; c < OMOK_SIZE; c++) {
+          if (omokState.board[r][c] === 0) emptyCells.push({ row: r, col: c });
+        }
+      }
+      if (emptyCells.length === 0) {
+        omokState.gameOver = true;
+        omokState.winner = 0;
+        omokClearAiTimer();
+        omokDrawBoard();
+        try { omokRenderPlayers(); } catch (e) { console.error('[omok] render:', e); }
+        try { omokUpdateControls(); } catch (e) { console.error('[omok] controls:', e); }
+        try { omokAwardCoins(0); } catch (e) { console.error('[omok] award:', e); }
+        return;
+      }
+      move = emptyCells[0];
+    }
     if (!move) return;
-    omokApplyMove(move.row, move.col, omokState.turn, omokState.moveCount + 1);
+    try {
+      omokApplyMove(move.row, move.col, omokState.turn, omokState.moveCount + 1);
+    } catch (e) {
+      console.error('[omok] ai apply:', e);
+      omokDrawBoard();
+      try { omokRenderPlayers(); } catch (err) { console.error('[omok] render:', err); }
+      try { omokUpdateControls(); } catch (err) { console.error('[omok] controls:', err); }
+      omokSetStatus('AI 착수 처리 중 오류가 발생했습니다. 다시 시도하거나 [새 판 시작]을 눌러주세요.');
+    }
   }, delay);
 }
 
@@ -601,17 +636,27 @@ function omokApplyMove(row, col, stone, seq) {
     omokState.gameOver = true;
     omokState.winner = stone;
     omokState.winLine = winLine;
-    omokAwardCoins(stone);
+    omokClearAiTimer();
+    omokDrawBoard();
+    try { omokRenderPlayers(); } catch (e) { console.error('[omok] render:', e); }
+    try { omokUpdateControls(); } catch (e) { console.error('[omok] controls:', e); }
+    try { omokAwardCoins(stone); } catch (e) { console.error('[omok] award:', e); }
+    return;
     omokDrawBoard();
     omokRenderPlayers();
     omokUpdateControls();
     return;
   }
 
-  if (omokState.moveCount >= OMOK_SIZE * OMOK_SIZE) {
+  if (omokState.moveCount >= OMOK_SIZE * OMOK_SIZE || !omokState.board.some((r) => r.includes(0))) {
     omokState.gameOver = true;
     omokState.winner = 0;
-    omokAwardCoins(0);
+    omokClearAiTimer();
+    omokDrawBoard();
+    try { omokRenderPlayers(); } catch (e) { console.error('[omok] render:', e); }
+    try { omokUpdateControls(); } catch (e) { console.error('[omok] controls:', e); }
+    try { omokAwardCoins(0); } catch (e) { console.error('[omok] award:', e); }
+    return;
     omokDrawBoard();
     omokRenderPlayers();
     omokUpdateControls();
@@ -671,7 +716,7 @@ function omokAwardCoins(winner) {
     bonus = 10;
     msg = `아쉽게 패배했습니다. 참여 보상 +${bonus} 코인`;
   }
-  grantCoins(bonus);
+  try { grantCoins(bonus); } catch (e) { console.error('[omok] grantCoins:', e); }
   omokSetStatus(msg);
 }
 
@@ -964,6 +1009,7 @@ function omokLeaveRoom() {
 }
 
 function omokDisconnect(keepBoard) {
+  omokClearAiTimer();
   omokState.attemptId += 1;
   clearTimeout(omokState.connTimer);
   omokState.connTimer = null;

@@ -193,10 +193,10 @@ function updateUI() {
   });
 
   updateLeaderboard();
-  omokRenderPlayers();
-  chessRenderPlayers();
-  othelloRenderPlayers();
-  diamondRenderPlayers();
+  if (typeof omokRenderPlayers === 'function') { try { omokRenderPlayers(); } catch (e) { console.error('[ui] omokRenderPlayers:', e); } }
+  if (typeof chessRenderPlayers === 'function') { try { chessRenderPlayers(); } catch (e) { console.error('[ui] chessRenderPlayers:', e); } }
+  if (typeof othelloRenderPlayers === 'function') { try { othelloRenderPlayers(); } catch (e) { console.error('[ui] othelloRenderPlayers:', e); } }
+  if (typeof diamondRenderPlayers === 'function') { try { diamondRenderPlayers(); } catch (e) { console.error('[ui] diamondRenderPlayers:', e); } }
 }
 
 function updateLeaderboard() {
