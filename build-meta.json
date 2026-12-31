@@ -1,6 +1,6 @@
 {
   "sha": "6fc10eae2a57ccb8449fb1b873973ae7d1f74360",
   "shortSha": "6fc10ea",
-  "builtAt": "2026-12-30T14:40:00Z",
-  "note": "fix: diamondScheduleAiTurn 중복 진입 가드 정리 및 스킵 사유 로깅"
+  "builtAt": "2026-12-31T02:15:00Z",
+  "note": "feat: 1인용 보석 퍼즐 추가 및 다이아몬드·오목 AI 난이도 강화"
 }
