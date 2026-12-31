@@ -3,7 +3,7 @@ let user = { name: '', coins: 0, color: '#8ac926' };
 const STORAGE_USERS_KEY = 'zzapblox_users';
 const STORAGE_SESSION_KEY = 'zzapblox_session';
 const LEGACY_USER_KEY = 'zzapblox_user';
-const TABS = ['home', 'omok', 'chess', 'othello', 'diamond', 'clicker', 'avatar', 'rank'];
+const TABS = ['home', 'omok', 'chess', 'othello', 'diamond', 'jewel', 'clicker', 'avatar', 'rank'];
 
 function loadUsers() {
   try {
@@ -86,6 +86,8 @@ function switchTab(tab) {
   } else if (tab === 'diamond') {
     diamondInitCanvas();
     diamondDrawBoard();
+  } else if (tab === 'jewel') {
+    if (typeof jewelInit === 'function') jewelInit();
   } else if (tab === 'rank') {
     updateLeaderboard();
   }

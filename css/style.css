@@ -596,6 +596,60 @@ input:focus { border-color: var(--primary); }
 .diamond-count-select { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--muted); font-weight: 700; }
 .diamond-count-select select { font-family: inherit; font-weight: 700; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 
+.thumb-jewel { background: linear-gradient(135deg, #4f46e5, #9333ea 55%, #ec4899); }
+.jewel-hud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin: 8px auto 10px;
+  max-width: 440px;
+}
+.jewel-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+  max-width: 440px;
+  width: 100%;
+  margin: 12px auto;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  touch-action: none;
+}
+.jewel-cell {
+  aspect-ratio: 1 / 1;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: var(--jewel-bg, rgba(255, 255, 255, 0.08));
+  font-size: clamp(1.15rem, 4.2vw, 1.65rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.18s ease;
+  user-select: none;
+  padding: 0;
+}
+.jewel-cell:hover { transform: scale(1.06); }
+.jewel-cell.selected {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 3px var(--jewel-color, #38bdf8);
+  z-index: 2;
+}
+.jewel-cell.matched {
+  transform: scale(0.72);
+  opacity: 0.35;
+}
+
 @media (max-width: 760px) {
   .shell { flex-direction: column; }
   .sidebar {

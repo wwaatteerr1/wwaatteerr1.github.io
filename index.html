@@ -40,6 +40,7 @@
         <button type="button" class="nav-btn" id="nav-chess" onclick="switchTab('chess')"><span class="nav-icon">♟️</span>네트워크 체스</button>
         <button type="button" class="nav-btn" id="nav-othello" onclick="switchTab('othello')"><span class="nav-icon">🟢</span>네트워크 오델로</button>
         <button type="button" class="nav-btn" id="nav-diamond" onclick="switchTab('diamond')"><span class="nav-icon">💎</span>다이아몬드 게임</button>
+        <button type="button" class="nav-btn" id="nav-jewel" onclick="switchTab('jewel')"><span class="nav-icon">🔮</span>보석 퍼즐</button>
         <button type="button" class="nav-btn" id="nav-clicker" onclick="switchTab('clicker')"><span class="nav-icon">💰</span>코인 클리커</button>
         <button type="button" class="nav-btn" id="nav-avatar" onclick="switchTab('avatar')"><span class="nav-icon">🧑</span>아바타</button>
         <button type="button" class="nav-btn" id="nav-rank" onclick="switchTab('rank')"><span class="nav-icon">🏆</span>랭킹</button>
@@ -424,6 +425,28 @@
           </div>
         </section>
 
+        <section id="tab-jewel" class="hidden">
+          <div class="card omok-card">
+            <h3 class="section-title" style="justify-content:center;">🔮 1인용 보석 퍼즐</h3>
+            <p class="omok-note">같은 보석 3개 이상을 가로·세로로 맞추세요! (20회 이동 · 연쇄 콤보 보너스)</p>
+
+            <div class="jewel-hud">
+              <span>점수: <strong id="jewel-score">0</strong></span>
+              <span>남은 이동: <strong id="jewel-moves">20</strong></span>
+              <span>콤보: <strong id="jewel-combo">-</strong></span>
+              <span>최고: <strong id="jewel-best">0</strong></span>
+            </div>
+
+            <div id="jewel-status" class="omok-status">같은 보석 3개 이상을 맞춰 보세요! (클릭 또는 드래그로 교환)</div>
+
+            <div id="jewel-board" class="jewel-board" aria-label="보석 퍼즐 보드"></div>
+
+            <div class="omok-row">
+              <button type="button" class="omok-btn-blue" onclick="jewelReset()">새 게임 시작</button>
+            </div>
+          </div>
+        </section>
+
         <section id="tab-clicker" class="hidden">
           <div class="card clicker-area">
             <h3 class="section-title" style="justify-content:center;">💰 황금 코인 클리커</h3>
@@ -479,6 +502,7 @@
   <script src="js/games/chess.js?v=20261230-1"></script>
   <script src="js/games/othello.js?v=20261230-1"></script>
   <script src="js/games/diamond.js?v=20261230-1"></script>
+  <script src="js/games/jewel.js?v=20261231-1"></script>
 <footer id="build-meta" style="font-size:12px;opacity:0.7;text-align:center;padding:8px 0;"></footer>
 <script>
 (async () => {
